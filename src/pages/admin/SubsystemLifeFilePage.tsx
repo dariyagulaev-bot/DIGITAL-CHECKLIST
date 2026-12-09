@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getSubsystem, recordInspection } from '@/services/subsystems';
+import { createDraftForm } from '@/services/forms';
 import { getTemplate } from '@/services/templates';
 import { getTemplateBlocks } from '@/services/blocks';
 import { currentItemForRequirement, itemHistory } from '@/services/installedItems';
@@ -11,6 +12,7 @@ import { listAudit } from '@/services/audit';
 import {
   itemValidity,
   itemValidityLabel,
+  requirementKey,
   scheduleStatus,
   scheduleStatusLabel,
   spanLabel,
@@ -84,6 +86,24 @@ export default function SubsystemLifeFilePage() {
   const [events, setEvents] = useState<AuditEntry[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [recordOpen, setRecordOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  const startInspection = async () => {
+    if (!sub || !user) return;
+    setStarting(true);
+    try {
+      const formId = await createDraftForm({
+        templateId: sub.template_id,
+        performer: user,
+        unitId: sub.unit_id ?? undefined,
+        subsystemInstanceId: sub.id,
+      });
+      navigate(`/form/${formId}`);
+    } catch (err) {
+      notify((err as Error).message, 'error');
+      setStarting(false);
+    }
+  };
 
   const load = async () => {
     if (!id) return;
@@ -112,7 +132,10 @@ export default function SubsystemLifeFilePage() {
 
     const reqs: Requirement[] = blocks
       .filter((b) => b.type === 'tracked_item')
-      .map((b) => ({ blockId: b.id, config: b.config as TrackedItemConfig }));
+      .map((b) => {
+        const config = b.config as TrackedItemConfig;
+        return { blockId: requirementKey(b.id, config), config };
+      });
     const views = await Promise.all(
       reqs.map(async (req) => ({
         req,
@@ -174,6 +197,9 @@ export default function SubsystemLifeFilePage() {
             {!sub.active && <span className="badge border-slate-200 bg-slate-100 text-slate-500">מושבתת</span>}
             <button className="btn-secondary btn-sm gap-1.5" onClick={() => navigate('/admin/subsystems')}>
               <Icon name="settings" size={15} /> ניהול פריטים
+            </button>
+            <button className="btn-primary btn-sm gap-1.5" onClick={startInspection} disabled={starting}>
+              <Icon name="clipboard-check" size={15} /> התחל בדיקה
             </button>
           </div>
         </div>

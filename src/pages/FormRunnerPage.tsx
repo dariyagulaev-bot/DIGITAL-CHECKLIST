@@ -45,7 +45,8 @@ import { BlockContent } from '@/components/BlockContent';
 import { Icon } from '@/components/Icon';
 import { ApprovalSection } from './ApprovalSection';
 import { TreatmentSection } from './TreatmentSection';
-import type { CompletedBlock } from '@/types';
+import { currentItems } from '@/services/installedItems';
+import type { CompletedBlock, InstalledItem } from '@/types';
 
 interface PerfSigHandle {
   isDirty: () => boolean;
@@ -59,6 +60,7 @@ export default function FormRunnerPage() {
   const navigate = useNavigate();
 
   const [bundle, setBundle] = useState<FormBundle | null>(null);
+  const [installedItems, setInstalledItems] = useState<Map<string, InstalledItem>>(new Map());
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -83,6 +85,14 @@ export default function FormRunnerPage() {
     if (!id) return;
     const b = await getFormBundle(id);
     setBundle(b);
+    // Maintenance בд״ח: resolve the physical subsystem's current installed
+    // items (keyed by requirement) so tracked_item blocks render live state.
+    if (b?.form.subsystem_instance_id) {
+      const items = await currentItems(b.form.subsystem_instance_id);
+      setInstalledItems(new Map(items.map((it) => [it.requirement_block_id, it])));
+    } else {
+      setInstalledItems(new Map());
+    }
     // Seed the local cell overlay from the persisted block data.
     const seed: Record<string, Record<string, string>> = {};
     for (const blk of b?.blocks ?? []) {
@@ -648,6 +658,7 @@ export default function FormRunnerPage() {
                 onTableChange={onTableChange}
                 onTableTimer={onTableTimer}
                 onViewImage={(src) => setLightbox(src)}
+                installedItems={installedItems}
               />
             );
           }

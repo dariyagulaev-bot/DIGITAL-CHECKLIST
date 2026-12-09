@@ -19,7 +19,7 @@ import {
   itemHistory,
   currentItems,
 } from '@/services/installedItems';
-import { itemValidity, itemValidityLabel, scheduleStatusLabel, spanLabel } from '@/services/maintenance';
+import { itemValidity, itemValidityLabel, scheduleStatusLabel, spanLabel, requirementKey } from '@/services/maintenance';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { Modal, Spinner } from '@/components/ui';
@@ -480,7 +480,10 @@ function ItemsManagerModal({
     const blocks = await getTemplateBlocks(instance.template_id);
     const r: Requirement[] = blocks
       .filter((b: TemplateBlock) => b.type === 'tracked_item')
-      .map((b) => ({ blockId: b.id, config: b.config as TrackedItemConfig }));
+      .map((b) => {
+        const config = b.config as TrackedItemConfig;
+        return { blockId: requirementKey(b.id, config), config };
+      });
     setReqs(r);
     // Current active items keyed by requirement_block_id.
     const items = await currentItems(instance.id);

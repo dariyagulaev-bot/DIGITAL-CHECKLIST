@@ -155,6 +155,7 @@ function defaultConfig(type: BlockType): BlockConfig {
       return { title: 'ציוד נדרש', items: [] } as EquipmentConfig;
     case 'tracked_item':
       return {
+        req_id: newId(),
         name: 'מצבר',
         date_fields: ['install'],
         require_serial: true,

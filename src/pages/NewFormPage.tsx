@@ -57,8 +57,12 @@ export default function NewFormPage() {
     ])
       .then(([systems, units, ranks, allTemplates, certs]) => {
         // Only PUBLISHED templates are offered for new forms (a draft never
-        // published via the editor is hidden until it is published).
-        const templates = allTemplates.filter((t) => t.ever_published !== false);
+        // published via the editor is hidden until it is published). Maintenance
+        // (kind='subsystem') templates are run per physical subsystem instance
+        // from the subsystems area, not via this flat unit-based wizard.
+        const templates = allTemplates.filter(
+          (t) => t.ever_published !== false && (t.kind ?? 'form') !== 'subsystem'
+        );
         const max = new Map(certs.map((c) => [c.system_id, c.max_rank_id]));
         // A system is offerable only if it has a published בד״ח AND the user can
         // reach at least one of its ranks (a null-rank בד״ח applies to all).

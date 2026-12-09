@@ -519,6 +519,14 @@ export type OverduePolicy = 'warn' | 'block';
  * captured per {@link SubsystemInstance}. Reuses the block/snapshot engine.
  */
 export interface TrackedItemConfig {
+  /**
+   * Stable requirement id, generated when the block is created and preserved
+   * verbatim through publishing (the published snapshot drops block ids). It is
+   * the key that ties persistent {@link InstalledItem}s to this requirement, so
+   * matching survives publish/version changes. Falls back to the block id for
+   * legacy/test blocks that predate this field.
+   */
+  req_id?: string;
   name: string; // "מצבר"
   description?: string;
   /** Which dates must be recorded for this item (install is the usual anchor). */
@@ -648,6 +656,13 @@ export interface CompletedForm {
   template_version_snapshot: number;
   name: string;
   number: string;
+  /**
+   * When this בד״ח runs the maintenance template of a specific PHYSICAL
+   * subsystem instance, this is that instance. Drives tracked_item resolution
+   * during execution and the automatic inspection recording on approval.
+   * Absent/null for classic flat forms — those flows are unchanged.
+   */
+  subsystem_instance_id?: string | null;
   classification?: Classification; // סיווג — chosen by the performer, frozen on the form
   // ---- בד״ח phase (שלב הבד״ח) — single-select classification, admin-defined ----
   // The performer picks ONE option at the top; the whole בד״ח is filled once.

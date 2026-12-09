@@ -136,6 +136,21 @@ export async function finalizeApproval(
     entity_id: formId,
     new_value: FormStatus.APPROVED,
   });
+
+  // Maintenance בд״ח: approving it records the inspection on the physical
+  // subsystem and recomputes its next-due date. Failure-safe — a problem here
+  // must never undo a valid approval (mirrors the certificate-issuance policy).
+  if (form!.subsystem_instance_id) {
+    try {
+      const { recordInspection } = await import('./subsystems');
+      await recordInspection(form!.subsystem_instance_id, form!.date, {
+        id: approver.id,
+        full_name: approver.full_name,
+      });
+    } catch (e) {
+      console.error('recordInspection after approval failed (approval kept):', e);
+    }
+  }
 }
 
 /** One section the approver is returning, with its own reason. */

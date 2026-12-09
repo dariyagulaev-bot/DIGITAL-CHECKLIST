@@ -84,6 +84,8 @@ export async function createDraftForm(params: {
   unitId?: string;
   name?: string;
   date?: string;
+  /** Run against a specific physical subsystem instance (maintenance בд״ח). */
+  subsystemInstanceId?: string;
 }): Promise<string> {
   const template = await getTemplate(params.templateId);
   if (!template) throw new Error('התבנית לא נמצאה');
@@ -225,6 +227,7 @@ export async function createDraftForm(params: {
         sort_order: i,
         config_snapshot: cfg as CompletedBlock['config_snapshot'],
         data: n.type === 'table' ? { cells: {}, results: [] } : undefined,
+        subsystem_instance_id: params.subsystemInstanceId ?? null,
       });
     }
   });
@@ -255,6 +258,7 @@ export async function createDraftForm(params: {
     template_version_snapshot: template.version ?? 1,
     name: params.name?.trim() || template.name,
     number: badachNumber,
+    subsystem_instance_id: params.subsystemInstanceId ?? null,
     // Classification is inherited from the rank (admin-set) and frozen here — a
     // later change to the rank never alters this historical document.
     classification: rank?.classification ?? DEFAULT_CLASSIFICATION,

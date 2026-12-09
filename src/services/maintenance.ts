@@ -7,7 +7,20 @@ import type {
   ReplacementAnchor,
   ScheduleStatus,
   TimeSpan,
+  TrackedItemConfig,
 } from '@/types';
+
+/**
+ * Stable key tying persistent installed items to a tracked_item requirement.
+ * Prefers the requirement's own `req_id` (survives publishing, which drops
+ * block ids), falling back to the block id for legacy/test blocks.
+ */
+export function requirementKey(
+  blockId: string,
+  cfg: Pick<TrackedItemConfig, 'req_id'> | undefined | null
+): string {
+  return cfg?.req_id ?? blockId;
+}
 
 /**
  * Pure, offline maintenance-lifecycle calculations — the single source of truth

@@ -5,7 +5,7 @@ import { getTemplate } from './templates';
 import { getTemplateBlocks } from './blocks';
 import { listSystems } from './systems';
 import { listUnits } from './units';
-import { itemValidity, validityFromDue, computeNextInspection, scheduleStatus } from './maintenance';
+import { itemValidity, validityFromDue, computeNextInspection, scheduleStatus, requirementKey } from './maintenance';
 import { diffDays, todayStr } from './dates';
 import type {
   InstalledItem,
@@ -99,7 +99,10 @@ async function requirementSettings(
   const blocks = await getTemplateBlocks(templateId);
   const map = new Map<string, TrackedItemConfig>();
   for (const b of blocks) {
-    if (b.type === 'tracked_item') map.set(b.id, b.config as TrackedItemConfig);
+    if (b.type === 'tracked_item') {
+      const cfg = b.config as TrackedItemConfig;
+      map.set(requirementKey(b.id, cfg), cfg);
+    }
   }
   cache.set(templateId, map);
   return map;

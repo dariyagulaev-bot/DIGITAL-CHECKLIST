@@ -1,15 +1,29 @@
 import { MeasurementTable } from './MeasurementTable';
 import { Icon } from './Icon';
+import { itemValidity, itemValidityLabel, requirementKey, spanLabel } from '@/services/maintenance';
 import type {
   CompletedBlock,
   CustomField,
   EquipmentConfig,
   FieldsConfig,
   ImageConfig,
+  InstalledItem,
+  ItemValidity,
   SectionConfig,
   TableConfig,
   TextConfig,
+  TrackedItemConfig,
 } from '@/types';
+
+function trackedValidityCls(v: ItemValidity): string {
+  switch (v) {
+    case 'valid': return 'border-ok-200 bg-ok-50 text-ok-700';
+    case 'approaching': return 'border-pending-200 bg-pending-50 text-pending-700';
+    case 'due_today': return 'border-pending-300 bg-pending-100 text-pending-800';
+    case 'overdue': return 'border-fault-200 bg-fault-50 text-fault-700';
+    default: return 'border-slate-200 bg-slate-100 text-slate-500';
+  }
+}
 
 /**
  * Renders a single NON-check execution block (section / text / image /
@@ -24,6 +38,7 @@ export function BlockContent({
   onTableChange,
   onTableTimer,
   onViewImage,
+  installedItems,
 }: {
   block: CompletedBlock;
   context: 'execution' | 'report';
@@ -31,6 +46,9 @@ export function BlockContent({
   onTableChange?: (blockId: string, cells: Record<string, string>) => void;
   onTableTimer?: (blockId: string, action: 'start' | 'stop' | 'reset') => void;
   onViewImage?: (src: string) => void;
+  /** Current installed item per template_block_id — for tracked_item blocks of
+   *  a maintenance בд״ח. Resolved by the host page from the form's subsystem. */
+  installedItems?: Map<string, InstalledItem>;
 }) {
   switch (block.type) {
     case 'section': {
@@ -125,6 +143,46 @@ export function BlockContent({
               )
             )}
           </div>
+        </section>
+      );
+    }
+    case 'tracked_item': {
+      const c = block.config_snapshot as TrackedItemConfig;
+      const item = installedItems?.get(requirementKey(block.template_block_id, c));
+      const v: ItemValidity = item ? itemValidity(item, c.alert_lead_days ?? 30) : 'unknown';
+      const overdueBlocking = v === 'overdue' && c.overdue_policy === 'block';
+      return (
+        <section className={`rounded-xl border bg-white p-4 ${overdueBlocking ? 'border-fault-300' : 'border-slate-200'}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[14px] font-bold text-ink-800">
+                <Icon name="clock" size={15} className="text-ink-400" /> {c.name}
+              </div>
+              <div className="text-[12px] text-ink-400">
+                {c.replacement_cycle ? `מחזור החלפה: ${spanLabel(c.replacement_cycle)}` : 'פריט במעקב'}
+              </div>
+            </div>
+            <span className={`badge ${item ? trackedValidityCls(v) : 'border-slate-200 bg-slate-100 text-slate-500'}`}>
+              {item ? itemValidityLabel(v) : 'לא מותקן'}
+            </span>
+          </div>
+          {item ? (
+            <div className="mt-2 grid gap-x-4 gap-y-0.5 text-[12.5px] text-ink-600 sm:grid-cols-2">
+              {item.serial_number && <div>מספר סידורי: <b>{item.serial_number}</b></div>}
+              {item.part_number && <div>מק״ט: <b>{item.part_number}</b></div>}
+              {item.install_date && <div>הותקן: {item.install_date}</div>}
+              {item.replacement_due && <div>מועד החלפה: {item.replacement_due}</div>}
+            </div>
+          ) : (
+            <div className="mt-2 text-[12.5px] text-ink-500">
+              לא מותקן פריט — יש להתקין דרך תיק תת־המערכת.
+            </div>
+          )}
+          {overdueBlocking && (
+            <div className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-fault-700">
+              <Icon name="alert" size={13} /> הפריט עבר מועד החלפה — חוסם סגירה עד טיפול.
+            </div>
+          )}
         </section>
       );
     }

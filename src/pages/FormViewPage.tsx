@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getFormBundle, type FormBundle } from '@/services/forms';
+import { currentItems } from '@/services/installedItems';
 import { exportFormToExcel } from '@/exports/excel';
 import { elementToPdf } from '@/exports/pdf';
 import { Spinner } from '@/components/ui';
@@ -27,20 +28,25 @@ import {
 import { FaultTimeline } from '@/components/FaultTimeline';
 import { EquipmentCalibrationLine } from '@/components/EquipmentCalibrationLine';
 import { taskCalibrationViews } from '@/services/calibration';
-import { FormStatus, SignerType, TaskResult, faultSeverityLabel, type Signature, type CompletedTask } from '@/types';
+import { FormStatus, SignerType, TaskResult, faultSeverityLabel, type Signature, type CompletedTask, type InstalledItem } from '@/types';
 
 export default function FormViewPage() {
   const { id } = useParams<{ id: string }>();
   const { notify } = useToast();
   const [bundle, setBundle] = useState<FormBundle | null>(null);
+  const [installedItems, setInstalledItems] = useState<Map<string, InstalledItem>>(new Map());
   const [loading, setLoading] = useState(true);
   const [busyPdf, setBusyPdf] = useState(false);
   const docRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!id) return;
-    getFormBundle(id).then((b) => {
+    getFormBundle(id).then(async (b) => {
       setBundle(b);
+      if (b?.form.subsystem_instance_id) {
+        const items = await currentItems(b.form.subsystem_instance_id);
+        setInstalledItems(new Map(items.map((it) => [it.requirement_block_id, it])));
+      }
       setLoading(false);
     });
   }, [id]);
@@ -301,7 +307,7 @@ export default function FormViewPage() {
               flush(`b${i}`);
               nodes.push(
                 <div key={it.block.id} className="avoid-break">
-                  <BlockContent block={it.block} context="report" />
+                  <BlockContent block={it.block} context="report" installedItems={installedItems} />
                 </div>
               );
             }

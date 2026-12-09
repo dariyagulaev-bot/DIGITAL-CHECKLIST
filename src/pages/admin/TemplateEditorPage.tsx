@@ -1214,6 +1214,7 @@ function TrackedItemEditor({ block, onClose, onSaved }: { block: TemplateBlock; 
   const save = async () => {
     const ordered = DATE_FIELD_ORDER.filter((f) => dateFields.includes(f));
     const next: TrackedItemConfig = {
+      req_id: cfg.req_id ?? newId(),
       name: name.trim() || 'פריט במעקב',
       description: description.trim() || undefined,
       date_fields: ordered.length ? ordered : ['install'],
