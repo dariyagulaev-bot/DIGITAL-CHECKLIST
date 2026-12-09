@@ -41,6 +41,8 @@ import RanksPage from './pages/admin/RanksPage';
 import HierarchyPage from './pages/admin/HierarchyPage';
 import TemplatesPage from './pages/admin/TemplatesPage';
 import TemplateEditorPage from './pages/admin/TemplateEditorPage';
+import SubsystemsPage from './pages/admin/SubsystemsPage';
+import InspectionSchedulesPage from './pages/admin/InspectionSchedulesPage';
 import AuditPage from './pages/admin/AuditPage';
 import SettingsPage from './pages/admin/SettingsPage';
 import BackupPage from './pages/admin/BackupPage';
@@ -165,6 +167,8 @@ function AppRoutes() {
         <Route path="devices" element={<DevicesPage />} />
         <Route path="templates" element={<TemplatesPage />} />
         <Route path="templates/:id" element={<TemplateEditorPage />} />
+        <Route path="subsystems" element={<SubsystemsPage />} />
+        <Route path="schedules" element={<InspectionSchedulesPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="backup" element={<BackupPage />} />

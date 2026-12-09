@@ -14,6 +14,7 @@ import type {
   TableRow,
   TemplateBlock,
   TextConfig,
+  TrackedItemConfig,
 } from '@/types';
 
 /**
@@ -152,6 +153,16 @@ function defaultConfig(type: BlockType): BlockConfig {
       return { image_data: null, title: '', description: '', show_in_execution: true, show_in_pdf: true } as ImageConfig;
     case 'equipment':
       return { title: 'ציוד נדרש', items: [] } as EquipmentConfig;
+    case 'tracked_item':
+      return {
+        name: 'מצבר',
+        date_fields: ['install'],
+        require_serial: true,
+        replacement_cycle: { value: 5, unit: 'years' },
+        replacement_anchor: 'install',
+        alert_lead_days: 30,
+        overdue_policy: 'warn',
+      } as TrackedItemConfig;
     case 'divider':
       return {};
     default:

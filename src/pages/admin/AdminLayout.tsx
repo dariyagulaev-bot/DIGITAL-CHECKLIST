@@ -28,6 +28,13 @@ const groups: NavGroup[] = [
     items: [{ to: '/admin/templates', label: 'תבניות בד״ח', icon: 'file' }],
   },
   {
+    title: 'תחזוקה ותתי־מערכת',
+    items: [
+      { to: '/admin/subsystems', label: 'תתי־מערכת פיזיות', icon: 'grip' },
+      { to: '/admin/schedules', label: 'תדירות בדיקות', icon: 'clock' },
+    ],
+  },
+  {
     title: 'משתמשים והרשאות',
     items: [
       { to: '/admin/users', label: 'משתמשים', icon: 'users' },

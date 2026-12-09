@@ -58,6 +58,10 @@ import type {
   TemplateBlock,
   TemplateTask,
   TextConfig,
+  TrackedItemConfig,
+  ItemDateField,
+  TimeUnit,
+  OverduePolicy,
 } from '@/types';
 
 /** Block-type presentation (label + icon) for the add menu and the list. */
@@ -72,9 +76,22 @@ const BLOCK_META: Record<BlockType, { label: string; icon: IconName }> = {
   tracked_item: { label: 'פריט במעקב', icon: 'clock' },
   divider: { label: 'מפריד', icon: 'grip' },
 };
-// tracked_item is configured in the subsystem-maintenance template editor, not
-// the generic form editor, so it is intentionally not in this add menu yet.
-const ADDABLE: BlockType[] = ['check', 'section', 'text', 'table', 'fields', 'image', 'equipment', 'divider'];
+// Blocks available in a classic FORM template.
+const ADDABLE_FORM: BlockType[] = ['check', 'section', 'text', 'table', 'fields', 'image', 'equipment', 'divider'];
+// A subsystem-maintenance template (kind='subsystem') also offers the
+// 'tracked_item' block — a persistent installed item (battery etc.) tracked
+// across inspections — in addition to all the form blocks.
+const ADDABLE_SUBSYSTEM: BlockType[] = ['check', 'section', 'text', 'table', 'tracked_item', 'fields', 'image', 'equipment', 'divider'];
+
+const UNIT_LABEL: Record<TimeUnit, string> = { days: 'ימים', months: 'חודשים', years: 'שנים' };
+const DATE_FIELD_LABEL: Record<ItemDateField, string> = {
+  install: 'תאריך התקנה',
+  manufacture: 'תאריך ייצור',
+  expiry: 'תאריך תפוגה',
+  in_service: 'תאריך כניסה לשירות',
+  custom: 'תאריך מותאם',
+};
+const DATE_FIELD_ORDER: ItemDateField[] = ['install', 'manufacture', 'expiry', 'in_service', 'custom'];
 
 type Editing =
   | { kind: 'new-check' }
@@ -326,7 +343,7 @@ export default function TemplateEditorPage() {
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setAddOpen(false)} />
                 <div className="absolute left-0 z-30 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-                  {ADDABLE.map((type) => (
+                  {(template.kind === 'subsystem' ? ADDABLE_SUBSYSTEM : ADDABLE_FORM).map((type) => (
                     <button
                       key={type}
                       className="flex w-full items-center gap-2.5 px-3 py-2.5 text-right text-[14px] text-ink-800 hover:bg-brand-50"
@@ -415,6 +432,9 @@ export default function TemplateEditorPage() {
       )}
       {editing?.kind === 'block' && editing.block.type === 'image' && (
         <ImageEditor block={editing.block} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} notify={notify} />
+      )}
+      {editing?.kind === 'block' && editing.block.type === 'tracked_item' && (
+        <TrackedItemEditor block={editing.block} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       )}
       {editing?.kind === 'block' && editing.block.type === 'table' && isSubsystemGrid(editing.block.config as TableConfig) && (
         <SubsystemGridEditor
@@ -751,6 +771,20 @@ function BlockSummary({ block, task, onImage }: { block: TemplateBlock; task?: T
         <div>
           <div className="font-semibold text-slate-800">{c.title || 'ציוד נדרש'}</div>
           <div className="truncate text-sm text-slate-500">{c.items.length ? c.items.join(' · ') : 'ללא פריטים'}</div>
+        </div>
+      );
+    }
+    case 'tracked_item': {
+      const c = block.config as TrackedItemConfig;
+      const cyc = c.replacement_cycle ? ` · מחזור ${c.replacement_cycle.value} ${UNIT_LABEL[c.replacement_cycle.unit]}` : '';
+      return (
+        <div>
+          <div className="font-semibold text-slate-800">{c.name || 'פריט במעקב'}</div>
+          <div className="truncate text-sm text-slate-500">
+            פריט מותקן
+            {cyc}
+            {c.overdue_policy === 'block' && <span className="text-fault-600"> · חוסם סגירה בפיגור</span>}
+          </div>
         </div>
       );
     }
@@ -1146,6 +1180,146 @@ function ImageEditor({ block, onClose, onSaved, notify }: { block: TemplateBlock
         <div className="flex flex-wrap gap-4">
           <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={showExec} onChange={(e) => setShowExec(e.target.checked)} /><span className="text-sm text-ink-600">הצג בזמן ביצוע</span></label>
           <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={showPdf} onChange={(e) => setShowPdf(e.target.checked)} /><span className="text-sm text-ink-600">הצג ב-PDF/הדפסה</span></label>
+        </div>
+      </div>
+    </EditorModal>
+  );
+}
+
+/**
+ * Editor for a 'tracked_item' block — the *definition* (requirement) of a
+ * persistent installed item inside a physical subsystem (battery, filter…).
+ * It declares WHAT item must be installed and its replacement policy; the
+ * actual physical item (serial, dates, replacement history) lives in
+ * `installed_items`, scoped to each physical subsystem instance.
+ */
+function TrackedItemEditor({ block, onClose, onSaved }: { block: TemplateBlock; onClose: () => void; onSaved: () => void }) {
+  const cfg = block.config as TrackedItemConfig;
+  const [name, setName] = useState(cfg.name ?? '');
+  const [description, setDescription] = useState(cfg.description ?? '');
+  const [dateFields, setDateFields] = useState<ItemDateField[]>(cfg.date_fields?.length ? cfg.date_fields : ['install']);
+  const [customLabel, setCustomLabel] = useState(cfg.custom_date_label ?? '');
+  const [requireSerial, setRequireSerial] = useState(cfg.require_serial !== false);
+  const [requirePart, setRequirePart] = useState(!!cfg.require_part_no);
+  const [hasCycle, setHasCycle] = useState(!!cfg.replacement_cycle);
+  const [cycleVal, setCycleVal] = useState<number>(cfg.replacement_cycle?.value ?? 5);
+  const [cycleUnit, setCycleUnit] = useState<TimeUnit>(cfg.replacement_cycle?.unit ?? 'years');
+  const [anchor, setAnchor] = useState(cfg.replacement_anchor ?? 'install');
+  const [leadDays, setLeadDays] = useState<number>(cfg.alert_lead_days ?? 30);
+  const [policy, setPolicy] = useState<OverduePolicy>(cfg.overdue_policy ?? 'warn');
+
+  const toggleDate = (f: ItemDateField) =>
+    setDateFields((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
+
+  const save = async () => {
+    const ordered = DATE_FIELD_ORDER.filter((f) => dateFields.includes(f));
+    const next: TrackedItemConfig = {
+      name: name.trim() || 'פריט במעקב',
+      description: description.trim() || undefined,
+      date_fields: ordered.length ? ordered : ['install'],
+      custom_date_label: ordered.includes('custom') ? (customLabel.trim() || 'תאריך') : undefined,
+      require_serial: requireSerial,
+      require_part_no: requirePart,
+      replacement_cycle: hasCycle ? { value: Math.max(1, cycleVal), unit: cycleUnit } : null,
+      replacement_anchor: anchor,
+      alert_lead_days: Math.max(0, leadDays),
+      overdue_policy: policy,
+    };
+    await updateBlockConfig(block.id, next);
+    onSaved();
+  };
+
+  return (
+    <EditorModal title="פריט במעקב (פריט מותקן)" onClose={onClose} onSubmit={save}>
+      <div className="space-y-4">
+        <div className="rounded-lg border border-brand-100 bg-brand-50/60 px-3 py-2 text-[12.5px] text-ink-600">
+          כאן מגדירים <b>סוג</b> הפריט ומדיניות ההחלפה. הפריט הפיזי עצמו (מספר סידורי, תאריכים, היסטוריית החלפות) מנוהל בכל תת־מערכת פיזית בנפרד, ונשמר בין בד״חים.
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label">שם הפריט</label>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: מצבר / מסנן" autoFocus />
+          </div>
+          <div>
+            <label className="label">תיאור (רשות)</label>
+            <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+        </div>
+
+        <div>
+          <label className="label">תאריכים שיוזנו עבור הפריט</label>
+          <div className="flex flex-wrap gap-2">
+            {DATE_FIELD_ORDER.map((f) => {
+              const on = dateFields.includes(f);
+              return (
+                <button
+                  type="button"
+                  key={f}
+                  onClick={() => toggleDate(f)}
+                  className={`rounded-lg border px-3 py-1.5 text-[13px] ${on ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-slate-300 text-ink-600'}`}
+                >
+                  {on ? '✓ ' : ''}{DATE_FIELD_LABEL[f]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[11.5px] text-ink-400">תאריך הכניסה ל-VERO נרשם אוטומטית בעת ההתקנה ואינו נבחר כאן.</p>
+          {dateFields.includes('custom') && (
+            <input className="input mt-2" value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="שם התאריך המותאם" />
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-4">
+          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={requireSerial} onChange={(e) => setRequireSerial(e.target.checked)} /><span className="text-sm text-ink-600">מספר סידורי חובה</span></label>
+          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={requirePart} onChange={(e) => setRequirePart(e.target.checked)} /><span className="text-sm text-ink-600">מק״ט חובה</span></label>
+        </div>
+
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="h-5 w-5" checked={hasCycle} onChange={(e) => setHasCycle(e.target.checked)} />
+            <span className="text-sm font-medium text-ink-700">מחזור החלפה</span>
+          </label>
+          {hasCycle && (
+            <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <label className="label">כל</label>
+                  <input type="number" min={1} className="input w-24" value={cycleVal} onChange={(e) => setCycleVal(Number(e.target.value))} />
+                </div>
+                <div>
+                  <label className="label">יחידה</label>
+                  <select className="input w-32" value={cycleUnit} onChange={(e) => setCycleUnit(e.target.value as TimeUnit)}>
+                    {(['days', 'months', 'years'] as TimeUnit[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
+                  </select>
+                </div>
+                <div className="flex-1">
+                  <label className="label">נספר מ־</label>
+                  <select className="input" value={anchor} onChange={(e) => setAnchor(e.target.value as NonNullable<TrackedItemConfig['replacement_anchor']>)}>
+                    <option value="install">תאריך התקנה</option>
+                    <option value="manufacture">תאריך ייצור</option>
+                    <option value="in_service">תאריך כניסה לשירות</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="label">התראה מראש (ימים)</label>
+                  <input type="number" min={0} className="input w-28" value={leadDays} onChange={(e) => setLeadDays(Number(e.target.value))} />
+                </div>
+                <div className="flex-1">
+                  <label className="label">בפיגור החלפה</label>
+                  <div className="flex gap-2">
+                    <label className={`flex-1 cursor-pointer rounded-lg border px-3 py-2 text-[13px] ${policy === 'warn' ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-slate-300 text-ink-600'}`}>
+                      <input type="radio" className="hidden" checked={policy === 'warn'} onChange={() => setPolicy('warn')} /> אזהרה (ניתן להמשיך)
+                    </label>
+                    <label className={`flex-1 cursor-pointer rounded-lg border px-3 py-2 text-[13px] ${policy === 'block' ? 'border-fault-400 bg-fault-50 text-fault-700' : 'border-slate-300 text-ink-600'}`}>
+                      <input type="radio" className="hidden" checked={policy === 'block'} onChange={() => setPolicy('block')} /> חוסם סגירה
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </EditorModal>

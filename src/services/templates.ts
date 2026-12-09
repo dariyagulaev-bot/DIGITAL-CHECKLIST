@@ -108,6 +108,8 @@ export async function createTemplate(params: {
   system_id?: string;
   /** Explicit `null` means "applies to all ranks"; omit to default to the first rank. */
   rank_id?: string | null;
+  /** 'subsystem' = a shared maintenance template for physical subsystems. */
+  kind?: 'form' | 'subsystem';
 }): Promise<Template> {
   const systemId = params.system_id ?? (await ensureDefaultSystem());
   const rankId = params.rank_id === undefined ? await ensureDefaultRank() : params.rank_id;
@@ -115,6 +117,7 @@ export async function createTemplate(params: {
     id: newId(),
     system_id: systemId,
     rank_id: rankId,
+    kind: params.kind ?? 'form',
     name: params.name.trim(),
     description: (params.description ?? '').trim(),
     active: params.active ?? true,
@@ -124,6 +127,13 @@ export async function createTemplate(params: {
   };
   await db.templates.add(t);
   return t;
+}
+
+/** Subsystem-maintenance templates for a system (kind='subsystem'), active-first. */
+export async function listSubsystemTemplates(systemId?: string): Promise<Template[]> {
+  const rows = (await db.templates.toArray()).filter((t) => t.kind === 'subsystem');
+  const scoped = systemId ? rows.filter((t) => t.system_id === systemId) : rows;
+  return scoped.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'he'));
 }
 
 export async function updateTemplate(

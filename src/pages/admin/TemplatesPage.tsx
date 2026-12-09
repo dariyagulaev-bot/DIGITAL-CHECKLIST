@@ -22,6 +22,7 @@ export default function TemplatesPage() {
   const [ranks, setRanks] = useState<Rank[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [systemFilter, setSystemFilter] = useState('ALL');
+  const [kindTab, setKindTab] = useState<'form' | 'subsystem'>('form');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -48,8 +49,11 @@ export default function TemplatesPage() {
   const sysName = useMemo(() => new Map(systems.map((s) => [s.id, s.name])), [systems]);
   const rankName = useMemo(() => new Map(ranks.map((r) => [r.id, r.name])), [ranks]);
   const visible = useMemo(
-    () => (templates ?? []).filter((t) => systemFilter === 'ALL' || t.system_id === systemFilter),
-    [templates, systemFilter]
+    () =>
+      (templates ?? []).filter(
+        (t) => (t.kind ?? 'form') === kindTab && (systemFilter === 'ALL' || t.system_id === systemFilter)
+      ),
+    [templates, systemFilter, kindTab]
   );
 
   const create = async (e: React.FormEvent) => {
@@ -59,8 +63,8 @@ export default function TemplatesPage() {
       notify('יש לבחור מערכת', 'error');
       return;
     }
-    await createTemplate({ name, description, system_id: systemId, rank_id: rankId || null });
-    notify('הבד״ח נוצר', 'ok');
+    await createTemplate({ name, description, system_id: systemId, rank_id: rankId || null, kind: kindTab });
+    notify(kindTab === 'subsystem' ? 'תבנית תת־מערכת נוצרה' : 'הבד״ח נוצר', 'ok');
     setCreating(false);
     setName('');
     setDescription('');
@@ -89,8 +93,12 @@ export default function TemplatesPage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[16px] font-bold text-ink-900">ניהול בד״חים</h2>
-          <p className="text-[13px] text-ink-500">יצירה, עריכה ופרסום בד״חים — משויכים למערכת. ללא קוד.</p>
+          <h2 className="text-[16px] font-bold text-ink-900">{kindTab === 'subsystem' ? 'תבניות תת־מערכת' : 'ניהול בד״חים'}</h2>
+          <p className="text-[13px] text-ink-500">
+            {kindTab === 'subsystem'
+              ? 'תבניות תחזוקה לתת־מערכת פיזית — סעיפי בדיקה, טבלאות מדידה ופריטים במעקב. ללא קוד.'
+              : 'יצירה, עריכה ופרסום בד״חים — משויכים למערכת. ללא קוד.'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {systems.length > 1 && (
@@ -113,9 +121,27 @@ export default function TemplatesPage() {
             disabled={noSystems}
             title={noSystems ? 'יש ליצור מערכת תחילה' : undefined}
           >
-            <Icon name="plus" size={16} /> בד״ח חדש
+            <Icon name="plus" size={16} /> {kindTab === 'subsystem' ? 'תבנית חדשה' : 'בד״ח חדש'}
           </button>
         </div>
+      </div>
+
+      {/* Form vs. subsystem-maintenance templates */}
+      <div className="mb-4 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+        {([
+          { v: 'form', label: 'בד״חים', icon: 'clipboard-check' },
+          { v: 'subsystem', label: 'תבניות תת־מערכת', icon: 'database' },
+        ] as const).map((t) => (
+          <button
+            key={t.v}
+            onClick={() => setKindTab(t.v)}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium ${
+              kindTab === t.v ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500'
+            }`}
+          >
+            <Icon name={t.icon} size={14} /> {t.label}
+          </button>
+        ))}
       </div>
 
       {noSystems && (
@@ -131,7 +157,9 @@ export default function TemplatesPage() {
       {templates === null ? (
         <Spinner />
       ) : visible.length === 0 ? (
-        <div className="card p-8 text-center text-ink-500">אין בד״חים להצגה.</div>
+        <div className="card p-8 text-center text-ink-500">
+          {kindTab === 'subsystem' ? 'אין תבניות תת־מערכת להצגה.' : 'אין בד״חים להצגה.'}
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {visible.map((t) => (
@@ -175,7 +203,7 @@ export default function TemplatesPage() {
         </div>
       )}
 
-      <Modal open={creating} onClose={() => setCreating(false)} title="בד״ח חדש" icon="file">
+      <Modal open={creating} onClose={() => setCreating(false)} title={kindTab === 'subsystem' ? 'תבנית תת־מערכת חדשה' : 'בד״ח חדש'} icon="file">
         <form onSubmit={create} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
