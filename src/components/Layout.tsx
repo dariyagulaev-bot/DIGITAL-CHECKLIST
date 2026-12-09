@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getStoredTheme, setStoredTheme, type Theme } from '@/theme';
+import { getStoredZoom, setStoredZoom, stepZoom, canZoom } from '@/services/zoom';
 import { useAuth } from '@/context/AuthContext';
 import { useNavGuard } from '@/context/NavGuardContext';
 import { useFullscreen } from '@/services/fullscreen';
@@ -54,6 +55,39 @@ export function ThemeToggle({ dark = false }: { dark?: boolean }) {
         </svg>
       )}
     </button>
+  );
+}
+
+/** Accessibility display-size control — shrink / enlarge the whole UI (CSS zoom),
+ *  persisted per device. On a tablet the viewport also allows pinch-to-zoom to
+ *  magnify a specific area. */
+export function ZoomControl({ dark = false }: { dark?: boolean }) {
+  const [zoom, setZoom] = useState<number>(() => getStoredZoom());
+  const change = (dir: -1 | 1) => {
+    const next = stepZoom(zoom, dir);
+    if (next === zoom) return;
+    setStoredZoom(next);
+    setZoom(next);
+  };
+  const btn = `inline-flex h-9 w-8 items-center justify-center transition-colors disabled:opacity-40 ${
+    dark ? 'text-navy-100 hover:bg-white/10 hover:text-white' : 'text-ink-500 hover:bg-slate-100 hover:text-ink-800'
+  }`;
+  return (
+    <div
+      role="group"
+      aria-label="גודל תצוגה"
+      className={`inline-flex items-center overflow-hidden rounded-md ${dark ? 'ring-1 ring-white/15' : 'ring-1 ring-slate-200'}`}
+    >
+      <button type="button" onClick={() => change(-1)} disabled={!canZoom(zoom, -1)} aria-label="הקטן תצוגה" title="הקטן תצוגה" className={btn}>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14" /></svg>
+      </button>
+      <span className={`min-w-[40px] select-none text-center text-[11.5px] font-bold tabular-nums ${dark ? 'text-navy-100' : 'text-ink-600'}`} title="גודל תצוגה נוכחי">
+        {zoom}%
+      </span>
+      <button type="button" onClick={() => change(1)} disabled={!canZoom(zoom, 1)} aria-label="הגדל תצוגה" title="הגדל תצוגה" className={btn}>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+    </div>
   );
 }
 
@@ -136,7 +170,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </Link>
 
           {user && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <ZoomControl dark />
               <FullscreenToggle dark />
               <ThemeToggle dark />
               <span className="hidden h-6 w-px bg-white/15 sm:block" />
