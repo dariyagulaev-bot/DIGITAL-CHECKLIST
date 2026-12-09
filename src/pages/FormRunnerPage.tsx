@@ -42,6 +42,7 @@ import { FaultModal } from '@/components/FaultModal';
 import { RepairModal } from '@/components/RepairModal';
 import { FaultTimeline } from '@/components/FaultTimeline';
 import { BlockContent } from '@/components/BlockContent';
+import { TrackedItemRunnerCard } from '@/components/TrackedItemRunnerCard';
 import { Icon } from '@/components/Icon';
 import { ApprovalSection } from './ApprovalSection';
 import { TreatmentSection } from './TreatmentSection';
@@ -645,6 +646,26 @@ export default function FormRunnerPage() {
             buf.push(it.task);
           } else {
             flush(`b${i}`);
+            // Maintenance tracked_item blocks are interactive in the runner
+            // (verify / replace / install); every other block renders via the
+            // shared, read-only BlockContent used by the report/PDF too.
+            if (it.block.type === 'tracked_item' && form.subsystem_instance_id) {
+              const cfg = it.block.config_snapshot as import('@/types').TrackedItemConfig;
+              const key = (cfg.req_id ?? it.block.template_block_id) as string;
+              nodes.push(
+                <TrackedItemRunnerCard
+                  key={it.block.id}
+                  block={it.block}
+                  subsystemInstanceId={form.subsystem_instance_id}
+                  item={installedItems.get(key)}
+                  editable={editable}
+                  actor={{ id: user.id, full_name: user.full_name }}
+                  onChanged={load}
+                  notify={notify}
+                />
+              );
+              return;
+            }
             const blk =
               it.block.type === 'table' || it.block.type === 'fields'
                 ? { ...it.block, data: { ...it.block.data, cells: tableCells[it.block.id] ?? it.block.data?.cells ?? {} } }
