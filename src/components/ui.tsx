@@ -75,7 +75,9 @@ export function Modal({
   maxWidth = 'max-w-lg',
   tone = 'primary',
   icon,
-  draggable = false,
+  // Every modal is draggable by default (mouse + touch), from its header, so it
+  // can be moved anywhere on screen. Pass draggable={false} to pin one in place.
+  draggable = true,
   footer,
 }: {
   open: boolean;
