@@ -36,7 +36,9 @@ export type IconName =
   | 'grip'
   | 'up'
   | 'down'
-  | 'refresh';
+  | 'refresh'
+  | 'expand'
+  | 'minimize';
 
 const paths: Record<IconName, JSX.Element> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -201,6 +203,22 @@ const paths: Record<IconName, JSX.Element> = {
       <path d="M4 4v4h4" />
       <path d="M4 13a8 8 0 0 0 14 4.5L20 16" />
       <path d="M20 20v-4h-4" />
+    </>
+  ),
+  expand: (
+    <>
+      <path d="M8 3H3v5" />
+      <path d="M21 8V3h-5" />
+      <path d="M16 21h5v-5" />
+      <path d="M3 16v5h5" />
+    </>
+  ),
+  minimize: (
+    <>
+      <path d="M8 3v5H3" />
+      <path d="M16 3v5h5" />
+      <path d="M16 21v-5h5" />
+      <path d="M8 21v-5H3" />
     </>
   ),
 };

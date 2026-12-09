@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getStoredTheme, setStoredTheme, type Theme } from '@/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useNavGuard } from '@/context/NavGuardContext';
+import { useFullscreen } from '@/services/fullscreen';
 import { roleLabel } from '@/exports/labels';
 import { Icon } from './Icon';
 import { VeroLogo } from './VeroLogo';
@@ -52,6 +53,26 @@ export function ThemeToggle({ dark = false }: { dark?: boolean }) {
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
         </svg>
       )}
+    </button>
+  );
+}
+
+/** Fullscreen toggle — hides the browser chrome (address bar/tabs) for an
+ * immersive, kiosk-like view. Also reachable by double-clicking the page. */
+export function FullscreenToggle({ dark = false }: { dark?: boolean }) {
+  const { isFs, supported, toggle } = useFullscreen();
+  if (!supported) return null;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={isFs ? 'יציאה ממסך מלא' : 'מסך מלא'}
+      title={isFs ? 'יציאה ממסך מלא' : 'מסך מלא (או לחיצה כפולה על המסך)'}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+        dark ? 'text-navy-100 hover:bg-white/10 hover:text-white' : 'text-ink-500 hover:bg-slate-100 hover:text-ink-800'
+      }`}
+    >
+      <Icon name={isFs ? 'minimize' : 'expand'} size={18} />
     </button>
   );
 }
@@ -116,6 +137,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
           {user && (
             <div className="flex items-center gap-3">
+              <FullscreenToggle dark />
               <ThemeToggle dark />
               <span className="hidden h-6 w-px bg-white/15 sm:block" />
               <div className="hidden text-left leading-tight sm:block">

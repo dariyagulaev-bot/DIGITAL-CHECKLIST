@@ -6,6 +6,7 @@ import { NavGuardProvider } from './context/NavGuardContext';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/ui';
 import { canApprove, isAdmin, isCertifier } from './services/rbac';
+import { useDoubleClickFullscreen } from './services/fullscreen';
 import type { UserWithRoles } from './types';
 
 import LoginPage from './pages/LoginPage';
@@ -174,6 +175,9 @@ function AppRoutes() {
 }
 
 export default function App() {
+  // Double-click anywhere (outside controls) toggles fullscreen — hides the
+  // browser chrome for an immersive view, even when opened as a local file.
+  useDoubleClickFullscreen();
   return (
     <AuthProvider>
       <ToastProvider>
