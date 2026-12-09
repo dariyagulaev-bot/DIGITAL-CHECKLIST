@@ -17,6 +17,7 @@ import {
   updateSubsystem,
   resolveSubsystem,
   setSubsystemInspection,
+  recordInspection,
 } from './subsystems';
 import { upsertSchedule, getSchedule, nextDueFor } from './inspectionSchedule';
 
@@ -159,5 +160,15 @@ describe('inspection schedule', () => {
     await setSubsystemInspection(s.id, { last_inspection_at: '2026-12-10', next_inspection_at: '2027-06-10' });
     const inst = await db.subsystem_instances.get(s.id);
     expect(inst!.next_inspection_at).toBe('2027-06-10');
+  });
+
+  it('recordInspection sets last + recomputes next from the effective schedule', async () => {
+    await upsertSchedule({ system_id: SYS, rank_id: null, frequency: { value: 6, unit: 'months' }, lead_days: 30 }, actor);
+    const s = await createSubsystem({ system_id: SYS, unit_id: UNIT, template_id: 'tmplA', name: 'ת1', actor });
+    const r = await recordInspection(s.id, '2026-06-10', actor);
+    expect(r.next_inspection_at).toBe('2026-12-10');
+    const inst = await db.subsystem_instances.get(s.id);
+    expect(inst!.last_inspection_at).toBe('2026-06-10');
+    expect(inst!.next_inspection_at).toBe('2026-12-10');
   });
 });

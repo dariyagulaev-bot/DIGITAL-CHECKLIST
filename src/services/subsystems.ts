@@ -2,7 +2,9 @@ import { db } from '@/data/db';
 import { newId, nowIso, getDeviceId } from './ids';
 import { logAudit } from './audit';
 import { currentItems } from './installedItems';
-import { itemValidity, scheduleStatus } from './maintenance';
+import { getSchedule } from './inspectionSchedule';
+import { getTemplate } from './templates';
+import { computeNextInspection, itemValidity, scheduleStatus } from './maintenance';
 import type {
   InstalledItem,
   ItemValidity,
@@ -114,6 +116,40 @@ export async function setSubsystemInspection(
   patch: { last_inspection_at?: string | null; next_inspection_at?: string | null; status_cache?: SubsystemStatus }
 ): Promise<void> {
   await db.subsystem_instances.update(id, { ...patch, updated_at: nowIso() });
+}
+
+/**
+ * Record that an inspection was performed on `dateIso` and recompute the next
+ * due date from the effective (system, template-rank) schedule. This is the
+ * single entry point used both by a manual admin entry and (later) by בד״ח
+ * approval, so the cadence math lives in one place. Audited.
+ */
+export async function recordInspection(
+  id: string,
+  dateIso: string,
+  actor: { id: string; full_name: string }
+): Promise<{ last_inspection_at: string; next_inspection_at: string | null }> {
+  const inst = await db.subsystem_instances.get(id);
+  if (!inst) throw new Error('תת-המערכת לא נמצאה');
+  const tpl = await getTemplate(inst.template_id);
+  const schedule = await getSchedule(inst.system_id, tpl?.rank_id ?? null);
+  const next = computeNextInspection(dateIso, schedule ?? null);
+  await db.subsystem_instances.update(id, {
+    last_inspection_at: dateIso,
+    next_inspection_at: next,
+    updated_at: nowIso(),
+  });
+  await logAudit({
+    user_id: actor.id,
+    user_name: actor.full_name,
+    action: 'SUBSYSTEM_INSPECTION_SET',
+    entity_type: 'subsystem_instance',
+    entity_id: id,
+    field: inst.system_id,
+    old_value: `last=${inst.last_inspection_at ?? ''};next=${inst.next_inspection_at ?? ''}`,
+    new_value: `last=${dateIso};next=${next ?? ''}`,
+  });
+  return { last_inspection_at: dateIso, next_inspection_at: next };
 }
 
 // ---- resolved "card" view --------------------------------------------------

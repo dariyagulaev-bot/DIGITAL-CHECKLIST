@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { listSystems } from '@/services/systems';
 import { listUnitsBySystem } from '@/services/units';
 import { listSubsystemTemplates } from '@/services/templates';
@@ -229,7 +230,9 @@ export default function SubsystemsPage() {
                         </span>
                       )}
                     </div>
-                    <div className="text-[15px] font-bold text-ink-900">{r.instance.name}</div>
+                    <Link to={`/admin/subsystems/${r.instance.id}`} className="text-[15px] font-bold text-ink-900 hover:text-brand-700 hover:underline">
+                      {r.instance.name}
+                    </Link>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px]">
                       <span className="text-ink-500">
                         פריטים: {r.itemsValidCount}/{r.itemsTotal} בתוקף
@@ -259,6 +262,9 @@ export default function SubsystemsPage() {
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-[13px]">
+                  <Link to={`/admin/subsystems/${r.instance.id}`} className="link">
+                    תיק תת־מערכת
+                  </Link>
                   <button className="link" onClick={() => setManaging(r)}>
                     פריטים מותקנים
                   </button>
