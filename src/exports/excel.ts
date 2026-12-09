@@ -4,6 +4,8 @@ import { db } from '@/data/db';
 import { statusLabel, equipmentItemsOf, currentResult, formatDate, formatDateDots } from './labels';
 import { taskCalibrationViews } from '@/services/calibration';
 import { evaluateTableFull, formatDuration } from '@/services/measurements';
+import { currentItems } from '@/services/installedItems';
+import { itemValidity, itemValidityLabel, requirementKey, spanLabel } from '@/services/maintenance';
 import {
   FormStatus,
   SignerType,
@@ -14,6 +16,8 @@ import {
   type CompletedForm,
   type CompletedTask,
   type CompletedBlock,
+  type InstalledItem,
+  type TrackedItemConfig,
 } from '@/types';
 
 /** Equipment as a bulleted, one-per-line cell value (never a comma sentence),
@@ -55,6 +59,15 @@ export async function exportFormToExcel(formId: string): Promise<void> {
   const bundle = await getFormBundle(formId);
   if (!bundle) throw new Error('הבד״ח לא נמצא');
   const { form, tasks, blocks, signatures } = bundle;
+
+  // Maintenance בд״ח: current installed items of the physical subsystem, keyed
+  // by requirement, so the report can list each tracked item + its validity.
+  const installedByReq = new Map<string, InstalledItem>();
+  if (form.subsystem_instance_id) {
+    for (const it of await currentItems(form.subsystem_instance_id)) {
+      installedByReq.set(it.requirement_block_id, it);
+    }
+  }
 
   // Load the heavy Excel library on demand.
   const ExcelJS = (await import('exceljs')).default;
@@ -366,6 +379,50 @@ export async function exportFormToExcel(formId: string): Promise<void> {
       xr.getCell(2).value = f.field_type === 'bool' ? (raw === 'true' ? 'כן' : raw === 'false' ? 'לא' : '') : f.unit && raw ? `${raw} ${f.unit}` : raw;
       xr.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
       [1, 2].forEach((n) => (xr.getCell(n).border = allBorders()));
+      r++;
+    }
+  }
+
+  // Installed items (maintenance tracked_item blocks) — serial / dates /
+  // replacement due + validity, resolved from the physical subsystem instance.
+  const trackedBlocks = blocks.filter((b) => b.type === 'tracked_item');
+  if (trackedBlocks.length) {
+    r++; // blank
+    const th = ws.getCell(`A${r}`);
+    th.value = '🔧 פריטים מותקנים ותוקף';
+    th.font = { bold: true, color: { argb: 'FF0F2B52' } };
+    ws.mergeCells(`A${r}:F${r}`);
+    r++;
+    const hdr = ws.getRow(r);
+    ['פריט', 'מספר סידורי', 'מק״ט', 'תאריך התקנה', 'מועד החלפה', 'תוקף'].forEach((h, i) => {
+      const cell = hdr.getCell(1 + i);
+      cell.value = h;
+      cell.font = { bold: true, color: { argb: HEADER_TEXT } };
+      cell.fill = solid(HEADER_BG);
+      cell.alignment = { horizontal: i === 0 ? 'right' : 'center', vertical: 'middle', wrapText: true };
+      cell.border = allBorders();
+    });
+    r++;
+    for (const b of trackedBlocks) {
+      const cfg = b.config_snapshot as TrackedItemConfig;
+      const item = installedByReq.get(requirementKey(b.template_block_id, cfg));
+      const validity = item ? itemValidity(item, cfg.alert_lead_days ?? 30) : null;
+      const xr = ws.getRow(r);
+      xr.getCell(1).value = cfg.name;
+      xr.getCell(1).font = { bold: true };
+      xr.getCell(2).value = item?.serial_number || '—';
+      xr.getCell(3).value = item?.part_number || '—';
+      xr.getCell(4).value = item?.install_date ? formatDateDots(item.install_date) : '—';
+      xr.getCell(5).value = item?.replacement_due
+        ? `${formatDateDots(item.replacement_due)}${cfg.replacement_cycle ? ` (${spanLabel(cfg.replacement_cycle)})` : ''}`
+        : '—';
+      xr.getCell(6).value = item ? itemValidityLabel(validity!) : 'לא מותקן';
+      if (validity === 'overdue') xr.getCell(6).font = { bold: true, color: { argb: RED_TEXT } };
+      else if (validity === 'valid') xr.getCell(6).font = { color: { argb: GREEN_TEXT } };
+      for (let c = 1; c <= 6; c++) {
+        xr.getCell(c).border = allBorders();
+        xr.getCell(c).alignment = { horizontal: c === 1 ? 'right' : 'center', vertical: 'middle', wrapText: true };
+      }
       r++;
     }
   }
