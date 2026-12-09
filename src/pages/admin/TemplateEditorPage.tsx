@@ -69,8 +69,11 @@ const BLOCK_META: Record<BlockType, { label: string; icon: IconName }> = {
   fields: { label: 'תת־מערכת / שדות', icon: 'database' },
   image: { label: 'תמונה', icon: 'image' },
   equipment: { label: 'ציוד נדרש', icon: 'settings' },
+  tracked_item: { label: 'פריט במעקב', icon: 'clock' },
   divider: { label: 'מפריד', icon: 'grip' },
 };
+// tracked_item is configured in the subsystem-maintenance template editor, not
+// the generic form editor, so it is intentionally not in this add menu yet.
 const ADDABLE: BlockType[] = ['check', 'section', 'text', 'table', 'fields', 'image', 'equipment', 'divider'];
 
 type Editing =

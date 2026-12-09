@@ -32,6 +32,9 @@ import type {
   SystemRankPrerequisite,
   Certificate,
   CertificateTemplateRow,
+  SubsystemInstance,
+  InstalledItem,
+  InspectionSchedule,
 } from '@/types';
 
 /**
@@ -72,6 +75,9 @@ export class ChecklistDB extends Dexie {
   system_rank_prerequisites!: Table<SystemRankPrerequisite, string>;
   certificates!: Table<Certificate, string>;
   certificate_templates!: Table<CertificateTemplateRow, string>;
+  subsystem_instances!: Table<SubsystemInstance, string>;
+  installed_items!: Table<InstalledItem, string>;
+  inspection_schedules!: Table<InspectionSchedule, string>;
 
   constructor(name = 'digital_checklist') {
     super(name);
@@ -447,6 +453,21 @@ export class ChecklistDB extends Dexie {
     // past. Additive table; legacy token designs keep rendering.
     this.version(20).stores({
       certificate_templates: 'id, type, status, [type+status]',
+    });
+
+    // v21: Maintenance lifecycle layer — PHYSICAL subsystems, persistent
+    // installed items, and inspection schedules. Fully ADDITIVE: three new tables
+    // only, and the new fields on Template (kind) / CompletedBlock
+    // (subsystem_instance_id) are optional & data-only. No existing row is
+    // touched or migrated, so every current בד״ח, template and history keeps
+    // working exactly as before (a deployment that never defines a subsystem sees
+    // no change at all).
+    this.version(21).stores({
+      subsystem_instances:
+        'id, device_id, system_id, unit_id, template_id, [system_id+unit_id], [unit_id+active]',
+      installed_items:
+        'id, device_id, subsystem_instance_id, requirement_block_id, status, [subsystem_instance_id+status], [subsystem_instance_id+requirement_block_id]',
+      inspection_schedules: 'id, system_id, rank_id, [system_id+rank_id]',
     });
   }
 }

@@ -237,6 +237,14 @@ export interface Template {
   rank_id: string | null; // inspection rank (דרג)
   name: string;
   description: string;
+  /**
+   * What this template defines. 'form' (default, and for every legacy template)
+   * = a classic בד״ח form. 'subsystem' = a shared MAINTENANCE template that one
+   * or more physical {@link SubsystemInstance}s are built from (actions +
+   * tracked-item requirements + measurement tables). Shared definition only —
+   * the actual per-subsystem data/history never lives here.
+   */
+  kind?: 'form' | 'subsystem';
   active: boolean;
   version: number; // bumped on structural edits, snapshotted onto forms
   created_at: string;
@@ -307,6 +315,7 @@ export type BlockType =
   | 'fields' // קבוצת שדות מותאמים (תת־מערכת: מספר סידורי, דגם, מק״ט …)
   | 'image' // תמונה
   | 'equipment' // ציוד נדרש (standalone)
+  | 'tracked_item' // פריט פיזי במעקב (מצבר …) — דורש תוקף / מחזור החלפה (Installed Item requirement)
   | 'divider'; // מפריד
 
 /** Input field types available for table cells. */
@@ -486,6 +495,46 @@ export interface EquipmentConfig {
 }
 export type DividerConfig = Record<string, never>;
 
+/** Time unit for replacement cycles / inspection frequency (flexible, never a
+ *  hard-coded list). value + unit, e.g. {value:6, unit:'months'}. */
+export type TimeUnit = 'days' | 'months' | 'years';
+export interface TimeSpan {
+  value: number;
+  unit: TimeUnit;
+}
+
+/** Which real-world date a replacement cycle counts from. */
+export type ReplacementAnchor = 'install' | 'manufacture' | 'in_service';
+
+/** Which dates a tracked item must capture (admin-selected per requirement). */
+export type ItemDateField = 'install' | 'manufacture' | 'expiry' | 'in_service' | 'custom';
+
+/** Policy when a tracked item passes its replacement/expiry date, as of the בד״ח. */
+export type OverduePolicy = 'warn' | 'block';
+
+/**
+ * ADMIN-defined REQUIREMENT for a physical item tracked inside a subsystem
+ * (a `tracked_item` block). It declares WHAT must be tracked and the rules —
+ * never a specific serial/date, which belong to the physical {@link InstalledItem}
+ * captured per {@link SubsystemInstance}. Reuses the block/snapshot engine.
+ */
+export interface TrackedItemConfig {
+  name: string; // "מצבר"
+  description?: string;
+  /** Which dates must be recorded for this item (install is the usual anchor). */
+  date_fields: ItemDateField[];
+  custom_date_label?: string; // label when 'custom' is included
+  require_serial?: boolean; // מספר סידורי
+  require_part_no?: boolean; // מק״ט
+  /** Replacement cycle; null/absent = no fixed cycle (validity by expiry only). */
+  replacement_cycle?: TimeSpan | null;
+  replacement_anchor?: ReplacementAnchor; // which date the cycle counts from (default 'install')
+  /** How many days ahead to start alerting (30/60/90/custom); default 30. */
+  alert_lead_days?: number;
+  /** What happens once the computed replacement/expiry date has passed. */
+  overdue_policy: OverduePolicy;
+}
+
 export type BlockConfig =
   | CheckRefConfig
   | SectionConfig
@@ -494,6 +543,7 @@ export type BlockConfig =
   | FieldsConfig
   | ImageConfig
   | EquipmentConfig
+  | TrackedItemConfig
   | DividerConfig;
 
 export interface TemplateBlock {
@@ -560,6 +610,12 @@ export interface CompletedBlock {
   sort_order: number;
   config_snapshot: BlockConfig; // frozen config at creation
   data?: TableData; // user input (tables); other types are display-only
+  /**
+   * When a בד״ח runs over physical subsystems, each {@link SubsystemInstance}
+   * gets its OWN completed blocks — so the measurement `TableData` is kept
+   * separate per instance (never one shared grid). Absent on classic flat forms.
+   */
+  subsystem_instance_id?: string | null;
 }
 
 /** Immutable snapshot of the whole template at the moment the form started. */
@@ -1340,4 +1396,122 @@ export interface SyncSummary {
   skipped: number;
   at: string;
   message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Maintenance lifecycle: physical subsystems, installed items & scheduling.
+// Additive, offline-first. A shared Template (kind='subsystem') defines WHAT to
+// do; each SubsystemInstance is a real PHYSICAL unit with its own data, items
+// and history; InstalledItems are persistent assets kept between בד״חים;
+// measurement results reuse the existing table/measurement engine, linked per
+// instance via CompletedBlock.subsystem_instance_id.
+// ---------------------------------------------------------------------------
+
+/** Validity of a dated item relative to today / a reference date. Distinct from
+ *  a בד״ח pass/fail — an item can be "תקין" yet past its replacement date. */
+export type ItemValidity = 'valid' | 'approaching' | 'due_today' | 'overdue' | 'unknown';
+
+/** Inspection-schedule status for a subsystem, from its next-due date. */
+export type ScheduleStatus = 'valid' | 'approaching' | 'due_today' | 'overdue' | 'none';
+
+/** Rolled-up operational status of a subsystem (for cards / summaries). */
+export type SubsystemStatus = 'ok' | 'attention' | 'fault';
+
+/** A single append-only event in a subsystem's / item's timeline. */
+export type SubsystemEventKind =
+  | 'created'
+  | 'item_installed'
+  | 'item_replaced'
+  | 'item_verified'
+  | 'inspected'
+  | 'measurement'
+  | 'fault'
+  | 'note';
+export interface SubsystemEvent {
+  id: string;
+  at: string; // ISO with seconds — never overwritten
+  kind: SubsystemEventKind;
+  actor_id?: string;
+  actor_name?: string;
+  note?: string;
+  ref_id?: string; // related installed_item / completed_form / fault id
+}
+
+/**
+ * A PHYSICAL subsystem instance (תת-מערכת פיזית). Belongs to a system type and
+ * (when used) a physical unit (מספר מערכת); built from a shared maintenance
+ * template. Holds its OWN state, installed items and history — never shared with
+ * sibling instances that use the same template.
+ */
+export interface SubsystemInstance {
+  id: string;
+  device_id: string; // originating device (sync)
+  system_id: string; // סוג מערכת (grouping / permissions / template scope)
+  unit_id: string | null; // מספר מערכת — the physical system it sits in
+  template_id: string; // → Template(kind='subsystem') — the shared definition
+  name: string; // "תת-מערכת 3" (admin-set)
+  sort_order: number;
+  active: boolean;
+  // ---- derived caches (source of truth is always re-computable) ----
+  last_inspection_at?: string | null; // date of the last APPROVED בד״ח covering it
+  next_inspection_at?: string | null; // computed from the schedule + last inspection
+  status_cache?: SubsystemStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * A PERSISTENT physical item installed in a subsystem (מצבר …). Survives between
+ * בד״חים: the next inspection already knows what is installed and does not
+ * re-enter it. Replacing an item closes the old row (status='replaced') and adds
+ * a new 'active' row chained via previous_item_id, forming a life history.
+ */
+export interface InstalledItem {
+  id: string;
+  device_id: string;
+  subsystem_instance_id: string; // which physical subsystem it is installed in
+  requirement_block_id: string; // the tracked_item block it fulfils
+  requirement_name_snapshot: string; // "מצבר" — frozen from the requirement
+  // ---- identity ----
+  serial_number?: string; // מספר סידורי
+  part_number?: string; // מק״ט
+  // ---- real-world dates (NEVER the VERO entry date) ----
+  install_date?: string; // תאריך התקנה (actual)
+  manufacture_date?: string; // תאריך ייצור
+  expiry_date?: string; // תאריך תפוגה
+  in_service_date?: string; // תאריך כניסה לשימוש
+  custom_date?: string; // admin-defined custom date
+  // ---- bookkeeping ----
+  entered_at: string; // תאריך הזנה ל-VERO — auto; distinct from install_date
+  entered_by_id?: string;
+  entered_by_name?: string;
+  // ---- replacement cycle (snapshot of the requirement when installed) ----
+  replacement_cycle?: TimeSpan | null;
+  replacement_anchor?: ReplacementAnchor;
+  replacement_due?: string | null; // computed ISO date (anchor + cycle)
+  // ---- lifecycle ----
+  status: 'active' | 'replaced';
+  replaced_at?: string | null;
+  replaced_by_id?: string;
+  replaced_by_name?: string;
+  replaced_reason?: string;
+  previous_item_id?: string | null; // the item this one replaced
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * ADMIN-defined inspection frequency for a (system, rank). Drives next-due and
+ * the proactive dashboard alerts. frequency=null → no fixed cadence. Fully
+ * offline — all dates are computed locally from the last approved בד״ח.
+ */
+export interface InspectionSchedule {
+  id: string;
+  system_id: string;
+  rank_id: string | null; // null = applies to any rank of the system
+  frequency: TimeSpan | null; // null = ללא תדירות קבועה
+  lead_days: number; // how many days ahead to start warning (e.g. 30)
+  active: boolean;
+  created_at: string;
+  updated_at: string;
 }
