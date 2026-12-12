@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { Icon } from './Icon';
+import { trimSignatureFromCanvas } from '@/services/signatureTrim';
 
 export interface SignaturePadHandle {
   clear: () => void;
@@ -126,7 +127,14 @@ export const SignaturePad = forwardRef<SignaturePadHandle, Props>(function Signa
   useImperativeHandle(ref, () => ({
     clear,
     isEmpty: () => empty,
-    toDataURL: () => canvasRef.current?.toDataURL('image/png') ?? '',
+    // Export the signature cropped to the ink, so it fills its display box and
+    // reads clearly everywhere (certificates, forms, PDF) instead of sitting
+    // tiny inside a wide blank canvas.
+    toDataURL: () => {
+      const c = canvasRef.current;
+      if (!c) return '';
+      return empty ? c.toDataURL('image/png') : trimSignatureFromCanvas(c);
+    },
   }));
 
   return (

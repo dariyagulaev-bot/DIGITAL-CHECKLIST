@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { CertificateView } from '@/components/CertificateView';
 import { CertificateSheet, ScaledSheet } from '@/components/CertificateCanvasView';
 import { getCertificate, certificateFieldData } from '@/services/certificates';
+import { trimSignatureDataUrl } from '@/services/signatureTrim';
 import { elementToPdf } from '@/exports/pdf';
 import { useToast } from '@/context/ToastContext';
 import type { Certificate } from '@/types';
@@ -19,6 +20,7 @@ export default function CertificatePrintPage() {
   const { id } = useParams();
   const { notify } = useToast();
   const [cert, setCert] = useState<Certificate | null | undefined>(undefined);
+  const [sig, setSig] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -28,6 +30,19 @@ export default function CertificatePrintPage() {
       .then((c) => setCert(c ?? null))
       .catch(() => setCert(null));
   }, [id]);
+
+  // Crop the (possibly whitespace-heavy) stored signature to its ink so it
+  // renders large and clear on the issued certificate — on screen and in PDF.
+  useEffect(() => {
+    const raw = cert?.signature_data;
+    setSig(raw);
+    if (!raw) return;
+    let on = true;
+    trimSignatureDataUrl(raw).then((d) => on && setSig(d));
+    return () => {
+      on = false;
+    };
+  }, [cert?.signature_data]);
 
   if (cert === undefined) return <Spinner label="טוען תעודה…" />;
   if (cert === null)
@@ -87,7 +102,7 @@ export default function CertificatePrintPage() {
             <ScaledSheet
               design={cert.design_snapshot as never}
               data={data}
-              signatureData={cert.signature_data}
+              signatureData={sig}
               maxWidthPx={620}
             />
           </div>
@@ -98,13 +113,13 @@ export default function CertificatePrintPage() {
               ref={sheetRef}
               design={cert.design_snapshot as never}
               data={data}
-              signatureData={cert.signature_data}
+              signatureData={sig}
             />
           </div>
         </>
       ) : (
         <div className="print-page">
-          <CertificateView design={cert.design_snapshot} data={data} signatureData={cert.signature_data} />
+          <CertificateView design={cert.design_snapshot} data={data} signatureData={sig} />
         </div>
       )}
     </div>

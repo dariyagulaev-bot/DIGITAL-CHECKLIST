@@ -92,11 +92,15 @@ function LegacyCertificateView({
       {design.show_signature && (
         <div className="relative mt-6 flex flex-col items-center">
           {signatureData ? (
-            <img src={signatureData} alt="חתימת המסמיך" style={{ height: 64 }} />
+            <img
+              src={signatureData}
+              alt="חתימת המסמיך"
+              style={{ height: 100, maxWidth: 240, objectFit: 'contain' }}
+            />
           ) : (
-            <div style={{ height: 64 }} />
+            <div style={{ height: 100 }} />
           )}
-          <div className="mt-1 w-56 border-t pt-1 text-[13px]" style={{ borderColor: design.text_color }}>
+          <div className="mt-1 w-60 border-t pt-1 text-[13px]" style={{ borderColor: design.text_color }}>
             {renderTokens('חתימת המסמיך: [שם המסמיך]', data)}
           </div>
         </div>

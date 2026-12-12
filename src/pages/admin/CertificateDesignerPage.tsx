@@ -503,13 +503,17 @@ function EditorCanvas({
 
   const px2mm = (px: number) => px / scale;
 
-  const onPointerMove = (e: RPE) => {
+  // Drag/resize is driven by WINDOW-level pointer listeners while a gesture is
+  // active. This is robust for every element type (an <img> would otherwise
+  // start a native image-drag and swallow the pointer), and the pointer never
+  // "escapes" the element when it moves fast.
+  const applyMove = (clientX: number, clientY: number) => {
     const g = gesture.current;
     if (!g) return;
     const el = design.elements.find((x) => x.id === g.id);
     if (!el) return;
-    const dxmm = px2mm(e.clientX - g.sx);
-    const dymm = px2mm(e.clientY - g.sy);
+    const dxmm = px2mm(clientX - g.sx);
+    const dymm = px2mm(clientY - g.sy);
     if (g.mode === 'move') {
       let nx = snap(g.ox + dxmm, snapOn);
       let ny = snap(g.oy + dymm, snapOn);
@@ -550,9 +554,28 @@ function EditorCanvas({
       onUpdateEl(g.id, { x, y, w, h });
     }
   };
-  const endGesture = () => {
-    gesture.current = null;
-    setGuide({});
+
+  // Window-level listeners, attached IMPERATIVELY the moment a gesture starts
+  // (no state/effect round-trip, so there is no race with the first move) and
+  // kept as stable references so they can be removed on pointer-up.
+  const applyMoveRef = useRef(applyMove);
+  applyMoveRef.current = applyMove;
+  const moveFnRef = useRef<(e: PointerEvent) => void>();
+  const upFnRef = useRef<() => void>();
+  if (!moveFnRef.current) {
+    moveFnRef.current = (e: PointerEvent) => applyMoveRef.current(e.clientX, e.clientY);
+    upFnRef.current = () => {
+      gesture.current = null;
+      setGuide({});
+      window.removeEventListener('pointermove', moveFnRef.current!);
+      window.removeEventListener('pointerup', upFnRef.current!);
+      window.removeEventListener('pointercancel', upFnRef.current!);
+    };
+  }
+  const beginGesture = () => {
+    window.addEventListener('pointermove', moveFnRef.current!);
+    window.addEventListener('pointerup', upFnRef.current!);
+    window.addEventListener('pointercancel', upFnRef.current!);
   };
 
   const startMove = (e: RPE, el: CertElement) => {
@@ -561,17 +584,19 @@ function EditorCanvas({
       return;
     }
     e.stopPropagation();
+    e.preventDefault(); // suppress native image drag / text selection while moving
     onSelect(el.id);
     onBeginGesture();
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     gesture.current = { id: el.id, mode: 'move', sx: e.clientX, sy: e.clientY, ox: el.x, oy: el.y, ow: el.w, oh: el.h };
+    beginGesture();
   };
   const startResize = (e: RPE, el: CertElement, hdl: string) => {
     e.stopPropagation();
+    e.preventDefault();
     onSelect(el.id);
     onBeginGesture();
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     gesture.current = { id: el.id, mode: hdl, sx: e.clientX, sy: e.clientY, ox: el.x, oy: el.y, ow: el.w, oh: el.h };
+    beginGesture();
   };
 
   const els = [...design.elements].sort((a, b) => a.z - b.z);
@@ -583,9 +608,6 @@ function EditorCanvas({
         className="relative mx-auto bg-white shadow-md"
         style={{ width: design.width_mm * scale, height: design.height_mm * scale, background: design.bg_color }}
         onPointerDown={() => onSelect(null)}
-        onPointerMove={onPointerMove}
-        onPointerUp={endGesture}
-        onPointerLeave={endGesture}
       >
         {/* safe print area */}
         <div
@@ -677,7 +699,19 @@ function ElementVisual({ el, scale }: { el: CertElement; scale: number }) {
           {el.type === 'signature' ? 'חתימה' : 'תמונה'}
         </div>
       );
-    return <img src={src} alt="" className="h-full w-full" style={{ objectFit: el.keep_aspect === false ? 'fill' : 'contain' }} />;
+    return (
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        className="h-full w-full select-none"
+        // pointerEvents:none lets the parent handler div receive the pointer, so
+        // the element drags like any other (an <img> otherwise swallows/retargets
+        // the pointer and the move never starts).
+        style={{ objectFit: el.keep_aspect === false ? 'fill' : 'contain', pointerEvents: 'none' }}
+      />
+    );
   }
   // text / field
   const justify = el.align === 'left' ? 'flex-start' : el.align === 'right' ? 'flex-end' : 'center';
