@@ -569,11 +569,14 @@ interface ColDef {
   kind: 'check' | 'data' | 'result';
 }
 
-/** Collect this form's per-column values + register the columns it introduces. */
-function collectFormColumns(
+/** Collect this form's per-column values + register the columns it introduces.
+ *  Exported for unit testing of the consolidated-matrix column logic. */
+export function collectFormColumns(
   tasks: CompletedTask[],
   blocks: CompletedBlock[],
-  registry: Map<string, ColDef>
+  registry: Map<string, ColDef>,
+  installedByReq: Map<string, InstalledItem> = new Map(),
+  ref: string = new Date().toISOString().slice(0, 10)
 ): { values: Map<string, string>; faults: string[] } {
   const values = new Map<string, string>();
   const faults: string[] = [];
@@ -641,6 +644,26 @@ function collectFormColumns(
         reg({ key, label, order: base + 900, kind: 'result' });
         values.set(key, full.status === 'pass' ? '✓ עברה' : full.status === 'fail' ? '✕ נכשלה' : 'טרם הושלמה');
       }
+    } else if (b.type === 'tracked_item') {
+      // Maintenance installed item: serial + replacement-due with validity.
+      const cfg = b.config_snapshot as TrackedItemConfig;
+      const nm = cfg.name || 'פריט';
+      const item = installedByReq.get(requirementKey(b.template_block_id, cfg));
+      const sLabel = `${nm} · מספר סידורי`;
+      const sKey = `mnt|${sLabel}`;
+      reg({ key: sKey, label: sLabel, order: base, kind: 'data' });
+      values.set(sKey, item ? item.serial_number || '—' : 'לא מותקן');
+
+      const dLabel = `${nm} · מועד החלפה (תוקף)`;
+      const dKey = `mnt|${dLabel}`;
+      reg({ key: dKey, label: dLabel, order: base + 1, kind: 'data' });
+      if (item) {
+        const v = itemValidity(item, cfg.alert_lead_days ?? 30, ref);
+        const due = item.replacement_due ? formatDate(item.replacement_due) : '—';
+        values.set(dKey, `${due} · ${itemValidityLabel(v)}`);
+      } else {
+        values.set(dKey, 'לא מותקן');
+      }
     }
   }
   return { values, faults };
@@ -668,14 +691,24 @@ export async function exportConsolidatedExcel(formIds?: string[]): Promise<{ gro
   if (!forms.length) throw new Error('אין בד״חים לייצוא.');
 
   const ids = new Set(forms.map((f) => f.id));
-  const [allTasks, allBlocks] = await Promise.all([
+  const [allTasks, allBlocks, allItems] = await Promise.all([
     db.completed_tasks.toArray(),
     db.completed_blocks.toArray(),
+    db.installed_items.toArray(),
   ]);
   const tasksByForm = new Map<string, CompletedTask[]>();
   for (const t of allTasks) if (ids.has(t.completed_form_id)) (tasksByForm.get(t.completed_form_id) ?? tasksByForm.set(t.completed_form_id, []).get(t.completed_form_id)!).push(t);
   const blocksByForm = new Map<string, CompletedBlock[]>();
   for (const b of allBlocks) if (ids.has(b.completed_form_id)) (blocksByForm.get(b.completed_form_id) ?? blocksByForm.set(b.completed_form_id, []).get(b.completed_form_id)!).push(b);
+  // Current installed items per physical subsystem (for maintenance בд״חים),
+  // keyed by requirement so tracked_item columns can resolve them.
+  const itemsBySub = new Map<string, Map<string, InstalledItem>>();
+  for (const it of allItems) {
+    if (it.status !== 'active') continue;
+    const m = itemsBySub.get(it.subsystem_instance_id) ?? itemsBySub.set(it.subsystem_instance_id, new Map()).get(it.subsystem_instance_id)!;
+    m.set(it.requirement_block_id, it);
+  }
+  const ref = new Date().toISOString().slice(0, 10);
 
   const groups = groupBySystemRank(forms);
 
@@ -721,7 +754,8 @@ export async function exportConsolidatedExcel(formIds?: string[]): Promise<{ gro
     const registry = new Map<string, ColDef>();
     const perForm = new Map<string, { values: Map<string, string>; faults: string[] }>();
     for (const f of gForms) {
-      perForm.set(f.id, collectFormColumns(tasksByForm.get(f.id) ?? [], blocksByForm.get(f.id) ?? [], registry));
+      const items = f.subsystem_instance_id ? itemsBySub.get(f.subsystem_instance_id) ?? new Map() : new Map();
+      perForm.set(f.id, collectFormColumns(tasksByForm.get(f.id) ?? [], blocksByForm.get(f.id) ?? [], registry, items, ref));
     }
     const cols = [...registry.values()].sort((a, b) => a.order - b.order);
 
