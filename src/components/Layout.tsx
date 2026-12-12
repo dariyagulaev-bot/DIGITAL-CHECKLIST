@@ -8,6 +8,7 @@ import { useFullscreen } from '@/services/fullscreen';
 import { roleLabel } from '@/exports/labels';
 import { Icon } from './Icon';
 import { VeroLogo } from './VeroLogo';
+import { GlobalNav } from './GlobalNav';
 import { buildCrumbs } from './breadcrumbs';
 import { CertRenewalAlert } from './CertRenewalAlert';
 
@@ -165,9 +166,12 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Official navy header */}
       <header className="no-print sticky top-0 z-30 bg-navy-900 pt-[env(safe-area-inset-top)] text-white shadow-header">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-          <Link to="/" className="flex items-center" aria-label="VERO — דף הבית">
-            <VeroLogo variant="compact" tone="dark" />
-          </Link>
+          <div className="flex items-center gap-1.5">
+            {user && <GlobalNav />}
+            <Link to="/" className="flex items-center" aria-label="VERO — דף הבית">
+              <VeroLogo variant="compact" tone="dark" />
+            </Link>
+          </div>
 
           {user && (
             <div className="flex items-center gap-2 sm:gap-3">

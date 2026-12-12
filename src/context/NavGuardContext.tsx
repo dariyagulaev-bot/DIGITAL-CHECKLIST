@@ -27,6 +27,9 @@ interface Guard {
 interface NavGuardState {
   setGuard: (g: Guard | null) => void;
   attemptBack: () => void;
+  /** Guarded jump to any route (used by the global navigation drawer): honours
+   *  the same unsaved-changes dialog before leaving the current screen. */
+  attemptNavigate: (to: string) => void;
 }
 
 const NavGuardContext = createContext<NavGuardState | undefined>(undefined);
@@ -41,23 +44,45 @@ export function NavGuardProvider({ children }: { children: ReactNode }) {
     guardRef.current = g;
   }, []);
 
-  const goBack = useCallback(() => {
+  // The navigation to run once the user confirms leaving (back step, or a jump
+  // to a specific route from the global drawer).
+  const pendingRef = useRef<() => void>(() => {});
+
+  const runPending = useCallback(() => {
     guardRef.current = null;
+    pendingRef.current();
+  }, []);
+
+  const attempt = useCallback(
+    (action: () => void) => {
+      const g = guardRef.current;
+      if (g && g.isDirty()) {
+        pendingRef.current = action;
+        setActiveGuard(g);
+      } else {
+        guardRef.current = null;
+        action();
+      }
+    },
+    []
+  );
+
+  const backAction = useCallback(() => {
     // In-app history step. Fall back to home if there is nowhere to go back to.
     if (window.history.length > 1) navigate(-1);
     else navigate('/');
   }, [navigate]);
 
-  const attemptBack = useCallback(() => {
-    const g = guardRef.current;
-    if (g && g.isDirty()) setActiveGuard(g);
-    else goBack();
-  }, [goBack]);
+  const attemptBack = useCallback(() => attempt(backAction), [attempt, backAction]);
+  const attemptNavigate = useCallback(
+    (to: string) => attempt(() => navigate(to)),
+    [attempt, navigate]
+  );
 
   const stay = () => setActiveGuard(null);
   const leave = () => {
     setActiveGuard(null);
-    goBack();
+    runPending();
   };
   const saveAndBack = async () => {
     if (!activeGuard?.save) return;
@@ -65,14 +90,14 @@ export function NavGuardProvider({ children }: { children: ReactNode }) {
     try {
       await activeGuard.save();
       setActiveGuard(null);
-      goBack();
+      runPending();
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <NavGuardContext.Provider value={{ setGuard, attemptBack }}>
+    <NavGuardContext.Provider value={{ setGuard, attemptBack, attemptNavigate }}>
       {children}
       <Modal
         open={!!activeGuard}

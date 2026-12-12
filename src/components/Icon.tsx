@@ -38,10 +38,16 @@ export type IconName =
   | 'down'
   | 'refresh'
   | 'expand'
-  | 'minimize';
+  | 'minimize'
+  | 'menu'
+  | 'star'
+  | 'star-filled';
 
 const paths: Record<IconName, JSX.Element> = {
   plus: <path d="M12 5v14M5 12h14" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  star: <path d="M12 4.5l2.35 4.76 5.25.76-3.8 3.7.9 5.23L12 16.95l-4.7 2.47.9-5.23-3.8-3.7 5.25-.76L12 4.5Z" />,
+  'star-filled': <path d="M12 4.5l2.35 4.76 5.25.76-3.8 3.7.9 5.23L12 16.95l-4.7 2.47.9-5.23-3.8-3.7 5.25-.76L12 4.5Z" fill="currentColor" stroke="none" />,
   'clipboard-check': (
     <>
       <rect x="8" y="4" width="8" height="4" rx="1.4" />
