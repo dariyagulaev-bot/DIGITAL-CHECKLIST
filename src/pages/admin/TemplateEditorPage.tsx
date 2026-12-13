@@ -506,7 +506,7 @@ function PreviewModal({ blocks, stages, onClose }: { blocks: PublishedBlock[]; s
                   <td className="border border-slate-300 p-2 font-medium">{c.part_name}</td>
                   <td className="border border-slate-300 p-2">{c.action}</td>
                   <td className="border border-slate-300 p-2">{(c.equipment_items ?? []).join(', ') || c.equipment || 'ללא'}</td>
-                  <td className="border border-slate-300 p-2 text-center text-ink-300">תקין / לא תקין</td>
+                  <td className="border border-slate-300 p-2 text-center text-ink-300">{(c as PublishedCheckConfig).no_result ? 'תיעוד בלבד' : 'תקין / לא תקין'}</td>
                 </tr>
               ))}
             </tbody>
@@ -859,6 +859,7 @@ function CheckEditor({
     return Array.from({ length: n }, (_, i) => src[i] ?? null);
   });
   const [image, setImage] = useState<string | null>(task?.image_data ?? null);
+  const [noResult, setNoResult] = useState<boolean>(task?.no_result ?? false);
   const [busy, setBusy] = useState(false);
 
   const setItem = (i: number, val: string) => setEquipmentItems((prev) => prev.map((v, idx) => (idx === i ? val : v)));
@@ -907,9 +908,9 @@ function CheckEditor({
     setBusy(true);
     try {
       if (task) {
-        await updateTask(task.id, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image });
+        await updateTask(task.id, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult });
       } else {
-        await addCheckBlock(templateId, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image });
+        await addCheckBlock(templateId, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult });
       }
       onSaved();
     } catch (err) {
@@ -980,6 +981,15 @@ function CheckEditor({
             {image && <button type="button" className="btn-ghost text-fault-700" onClick={() => setImage(null)}>הסר</button>}
           </div>
         </div>
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+          <input type="checkbox" className="mt-0.5 h-5 w-5" checked={noResult} onChange={(e) => setNoResult(e.target.checked)} />
+          <span>
+            <span className="text-sm font-medium text-ink-700">סעיף תיעוד בלבד — ללא תקין/לא תקין</span>
+            <span className="mt-0.5 block text-[12px] text-ink-500">
+              מתאים לרישום ציוד/כיול שאינו דורש הכרעת תקין/לא תקין. המבצע ימלא את הנתונים (מספר סידורי, תוקף כיול…) אך לא יתבקש לסמן תוצאה, והסעיף לא ייחשב כתקלה.
+            </span>
+          </span>
+        </label>
       </div>
     </EditorModal>
   );

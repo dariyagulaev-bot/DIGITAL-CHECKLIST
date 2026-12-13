@@ -39,6 +39,7 @@ export async function buildDraftContent(templateId: string): Promise<PublishedBl
         // admin saved). Undefined when the task has no calibrated equipment.
         equipment_calibration: t.equipment_calibration,
         image_data: t.image_data,
+        no_result: t.no_result,
       };
       out.push({ type: 'check', sort_order: i, config: cfg });
     } else {

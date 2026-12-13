@@ -149,6 +149,7 @@ export async function createDraftForm(params: {
                 equipment_items: equipmentItemsOf(t.equipment_items, t.equipment),
                 equipment_calibration: t.equipment_calibration,
                 image_data: t.image_data,
+                no_result: t.no_result,
               }
             : undefined,
         };
@@ -192,6 +193,7 @@ export async function createDraftForm(params: {
         equipment_items: items,
         equipment_calibration: calibration,
         image_data: c.image_data,
+        no_result: c.no_result,
         sort_order: i,
       });
       blockSnaps.push({ template_block_id: n.refId, type: 'check', sort_order: i, config: { task_id: n.refId } });
@@ -204,6 +206,7 @@ export async function createDraftForm(params: {
         equipment_items_snapshot: items,
         equipment_calibration_snapshot: calibration,
         image_snapshot: c.image_data,
+        no_result: c.no_result ?? false,
         result: TaskResult.UNSET,
         comment: '',
         fault_image: null,
@@ -658,7 +661,8 @@ export async function validateForSubmit(formId: string): Promise<SubmitValidatio
     errors.push('יש לבחור שלב בד״ח (למשל לפני הכנה / אחרי הכנה).');
   if (!form.performer2_name?.trim())
     errors.push('יש לבחור מבצע שני. הבדיקה מחייבת שני מבצעים.');
-  const unset = tasks.filter((t) => t.result === TaskResult.UNSET);
+  // Documentation-only sections (no_result) never need a תקין/לא תקין.
+  const unset = tasks.filter((t) => t.result === TaskResult.UNSET && !t.no_result);
   if (unset.length) errors.push(`ישנם ${unset.length} סעיפים שלא סומנו (תקין/לא תקין)`);
   // Required measurement tables / columns must be filled before submit.
   for (const b of blocks) {

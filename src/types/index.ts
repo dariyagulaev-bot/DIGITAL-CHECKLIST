@@ -176,6 +176,9 @@ export interface PublishedCheckConfig {
   /** Per-item calibration, aligned by index with equipment_items (null = none). */
   equipment_calibration?: (EquipmentCalibration | null)[];
   image_data: string | null;
+  /** Documentation-only section: records equipment/calibration but has NO
+   *  תקין/לא תקין result (not an inspection pass/fail). */
+  no_result?: boolean;
 }
 
 /**
@@ -284,6 +287,9 @@ export interface TemplateTask {
   /** Per-item calibration, aligned by index with equipment_items (null = none). */
   equipment_calibration?: (EquipmentCalibration | null)[];
   image_data: string | null; // data URL (managed copy, not original path)
+  /** Documentation-only section: records equipment/calibration but has NO
+   *  תקין/לא תקין result. */
+  no_result?: boolean;
   sort_order: number;
 }
 
@@ -295,6 +301,7 @@ export interface TaskSnapshot {
   equipment_items?: string[];
   equipment_calibration?: (EquipmentCalibration | null)[];
   image_data: string | null;
+  no_result?: boolean;
   sort_order: number;
 }
 
@@ -842,6 +849,9 @@ export interface CompletedTask {
    *  never a value pre-defined by the admin. */
   equipment_calibration_entries?: (CalibrationEntry | null)[];
   image_snapshot: string | null; // reference image (data URL)
+  /** Documentation-only section: no תקין/לא תקין is required or shown; `result`
+   *  stays UNSET and the section never counts as a fault. */
+  no_result?: boolean;
   result: TaskResult; // ORIGINAL inspection result — never changed by a later repair
   comment: string; // fault detail (original description of the fault)
   fault_image: string | null; // data URL of fault photo (before)

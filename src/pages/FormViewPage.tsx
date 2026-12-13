@@ -291,8 +291,14 @@ export default function FormViewPage() {
                           <td className="border border-slate-300 p-2 align-top">
                             <ReportEquipment task={t} date={form.date} />
                           </td>
-                          <td className="border border-slate-300 p-2 text-center text-lg font-bold text-ok-600">{isOk ? '✓' : ''}</td>
-                          <td className="border border-slate-300 p-2 text-center text-lg font-bold text-fault-600">{isFault ? '✕' : ''}</td>
+                          {t.no_result ? (
+                            <td className="border border-slate-300 p-2 text-center text-[12px] text-ink-400" colSpan={2}>תיעוד בלבד</td>
+                          ) : (
+                            <>
+                              <td className="border border-slate-300 p-2 text-center text-lg font-bold text-ok-600">{isOk ? '✓' : ''}</td>
+                              <td className="border border-slate-300 p-2 text-center text-lg font-bold text-fault-600">{isFault ? '✕' : ''}</td>
+                            </>
+                          )}
                         </tr>
                       );
                     })}

@@ -246,6 +246,7 @@ export async function addTask(
     equipment_items?: string[];
     equipment_calibration?: (EquipmentCalibration | null)[];
     image_data?: string | null;
+    no_result?: boolean;
   }
 ): Promise<TemplateTask> {
   const existing = await getTemplateTasks(templateId);
@@ -259,6 +260,7 @@ export async function addTask(
     equipment_items: eq.items,
     equipment_calibration: eq.calibration,
     image_data: params.image_data ?? null,
+    no_result: params.no_result ?? false,
     sort_order: existing.length,
   };
   await db.template_tasks.add(task);
@@ -271,7 +273,7 @@ export async function updateTask(
   patch: Partial<
     Pick<
       TemplateTask,
-      'part_name' | 'action' | 'equipment' | 'equipment_items' | 'equipment_calibration' | 'image_data'
+      'part_name' | 'action' | 'equipment' | 'equipment_items' | 'equipment_calibration' | 'image_data' | 'no_result'
     >
   >
 ): Promise<void> {

@@ -1032,26 +1032,32 @@ function TaskRow({
           )}
         </td>
         <td className="whitespace-nowrap text-center align-top">
-          <div className="inline-flex">
-            <div className="seg">
-              <button
-                type="button"
-                className={`seg-btn ${isOk ? 'seg-on-ok' : ''}`}
-                onClick={() => canToggle && onResult(TaskResult.OK)}
-                disabled={!canToggle}
-              >
-                <Icon name="check" size={16} /> תקין
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${isFault ? 'seg-on-fault' : ''}`}
-                onClick={() => canToggle && onResult(TaskResult.FAULT)}
-                disabled={!canToggle}
-              >
-                <Icon name="x" size={16} /> לא תקין
-              </button>
+          {task.no_result ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-[12px] font-medium text-ink-500" title="סעיף תיעוד בלבד — ללא תקין/לא תקין">
+              <Icon name="file" size={13} /> תיעוד בלבד
+            </span>
+          ) : (
+            <div className="inline-flex">
+              <div className="seg">
+                <button
+                  type="button"
+                  className={`seg-btn ${isOk ? 'seg-on-ok' : ''}`}
+                  onClick={() => canToggle && onResult(TaskResult.OK)}
+                  disabled={!canToggle}
+                >
+                  <Icon name="check" size={16} /> תקין
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${isFault ? 'seg-on-fault' : ''}`}
+                  onClick={() => canToggle && onResult(TaskResult.FAULT)}
+                  disabled={!canToggle}
+                >
+                  <Icon name="x" size={16} /> לא תקין
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </td>
       </tr>
       {isFault && !inFlow && (

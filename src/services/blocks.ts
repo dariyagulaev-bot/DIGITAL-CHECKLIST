@@ -218,6 +218,7 @@ export async function addCheckBlock(
     equipment_items?: string[];
     equipment_calibration?: (import('@/types').EquipmentCalibration | null)[];
     image_data?: string | null;
+    no_result?: boolean;
   }
 ): Promise<TemplateBlock> {
   await ensureBlocks(templateId);
