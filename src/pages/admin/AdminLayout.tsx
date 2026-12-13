@@ -49,7 +49,10 @@ const groups: NavGroup[] = [
   },
   {
     title: 'סטטיסטיקות',
-    items: [{ to: '/admin', label: 'לוח בקרה', icon: 'clipboard-check', end: true }],
+    items: [
+      { to: '/admin', label: 'לוח בקרה', icon: 'clipboard-check', end: true },
+      { to: '/admin/quality', label: 'לוח איכות ותפעול', icon: 'sparkle' },
+    ],
   },
   {
     title: 'מכשירים וסנכרון',

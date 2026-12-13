@@ -59,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'ניהול',
     items: [
       { key: 'admin', label: 'לוח בקרה', to: '/admin', icon: 'clipboard-check', end: true, can: isAdmin },
+      { key: 'admin-quality', label: 'לוח איכות ותפעול', to: '/admin/quality', icon: 'sparkle', can: isAdmin },
       { key: 'admin-users', label: 'משתמשים', to: '/admin/users', icon: 'users', can: isAdmin },
       { key: 'admin-certs', label: 'ניהול הסמכות', to: '/admin/certifications', icon: 'shield-check', can: isAdmin },
       { key: 'admin-cert-templates', label: 'עיצוב תעודות', to: '/admin/certificate-templates', icon: 'file', can: isAdmin },
