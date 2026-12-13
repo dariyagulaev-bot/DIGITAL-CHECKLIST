@@ -26,6 +26,7 @@ import {
   severityChipClass,
 } from '@/exports/labels';
 import { FaultTimeline } from '@/components/FaultTimeline';
+import FaultQualityActions from '@/components/FaultQualityActions';
 import { EquipmentCalibrationLine } from '@/components/EquipmentCalibrationLine';
 import { taskCalibrationViews } from '@/services/calibration';
 import { FormStatus, SignerType, TaskResult, faultSeverityLabel, type Signature, type CompletedTask, type InstalledItem } from '@/types';
@@ -387,6 +388,9 @@ export default function FormViewPage() {
             </div>
           </div>
         )}
+
+        {/* Quality actions (screen-only): open treatment task / RCA from a fault */}
+        {form.status === FormStatus.APPROVED && faults.length > 0 && <FaultQualityActions faults={faults} />}
 
         {/* Signatures — two performers + approver */}
         <div className="sig-grid mt-8 grid grid-cols-3 gap-4">

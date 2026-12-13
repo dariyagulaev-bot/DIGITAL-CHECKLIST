@@ -71,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'admin-templates', label: 'תבניות בד״ח', to: '/admin/templates', icon: 'file', can: isAdmin },
       { key: 'admin-subsystems', label: 'תתי־מערכת פיזיות', to: '/admin/subsystems', icon: 'grip', can: isAdmin },
       { key: 'admin-maintenance', label: 'לוח בקרת תחזוקה', to: '/admin/maintenance', icon: 'alert', can: isAdmin },
+      { key: 'admin-treatment', label: 'משימות טיפול וחקר', to: '/admin/treatment', icon: 'clipboard-check', can: isAdmin },
       { key: 'admin-schedules', label: 'תדירות בדיקות', to: '/admin/schedules', icon: 'clock', can: isAdmin },
       { key: 'admin-devices', label: 'מכשירים וסנכרון', to: '/admin/devices', icon: 'refresh', can: isAdmin },
       { key: 'admin-settings', label: 'הגדרות מערכת', to: '/admin/settings', icon: 'settings', can: isAdmin },

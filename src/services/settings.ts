@@ -1,5 +1,5 @@
 import { db } from '@/data/db';
-import type { CalibrationPolicy, RepeatFaultRule } from '@/types';
+import type { CalibrationPolicy, FaultSeverity, RepeatFaultRule } from '@/types';
 import { defaultRepeatFaultRule } from '@/types';
 
 /**
@@ -26,6 +26,9 @@ export const SettingKeys = {
   TREND_DETECTION_OVERRIDES: 'trend_detection_overrides', // JSON {typeKey: boolean}
   // Repeat-fault rule (JSON of RepeatFaultRule). Absent = VERO default.
   REPEAT_FAULT_RULE: 'repeat_fault_rule',
+  // Which fault severities require a root-cause investigation (JSON FaultSeverity[]).
+  // Absent = VERO default (disabling faults only).
+  RCA_REQUIRED_SEVERITIES: 'rca_required_severities',
 } as const;
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -189,4 +192,35 @@ export async function getRepeatFaultRule(): Promise<RepeatFaultRule> {
 
 export async function setRepeatFaultRule(rule: RepeatFaultRule): Promise<void> {
   await setSetting(SettingKeys.REPEAT_FAULT_RULE, JSON.stringify(rule));
+}
+
+// ---- Quality layer (Phase 3): which severities require an RCA -------------
+const ALL_SEVERITIES: FaultSeverity[] = ['light', 'medium', 'severe'];
+
+/** Fault severities that require a root-cause investigation. Default: disabling
+ *  (severe) faults only. */
+export async function getRcaRequiredSeverities(): Promise<FaultSeverity[]> {
+  const raw = await getSetting(SettingKeys.RCA_REQUIRED_SEVERITIES);
+  if (!raw) return ['severe'];
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      const clean = arr.filter((s): s is FaultSeverity => ALL_SEVERITIES.includes(s));
+      return clean;
+    }
+  } catch {
+    /* fall through */
+  }
+  return ['severe'];
+}
+
+export async function setRcaRequiredSeverities(severities: FaultSeverity[]): Promise<void> {
+  const clean = severities.filter((s) => ALL_SEVERITIES.includes(s));
+  await setSetting(SettingKeys.RCA_REQUIRED_SEVERITIES, JSON.stringify(clean));
+}
+
+/** Does a fault of this severity require an RCA per the admin configuration? */
+export async function rcaRequiredFor(severity: FaultSeverity | undefined): Promise<boolean> {
+  if (!severity) return false;
+  return (await getRcaRequiredSeverities()).includes(severity);
 }

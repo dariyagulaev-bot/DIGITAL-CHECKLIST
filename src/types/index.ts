@@ -792,6 +792,126 @@ export function isDisablingSeverity(s: FaultSeverity | undefined): boolean {
   return s === 'severe';
 }
 
+/**
+ * ----------------------------------------------------------------------------
+ * TREATMENT TASK (משימת טיפול) — Phase 3. A managed work-order created FROM a
+ * fault, on TOP of the existing in-בд״ח return/transfer+repair+verify pipeline
+ * (never replacing it). It copies the fault context once (no re-typing) and
+ * tracks owner / target date / workflow across בד״חים, powering the "requires
+ * attention" center. Verification still happens through the existing flow.
+ * ----------------------------------------------------------------------------
+ */
+export type TreatmentTaskStatus = 'open' | 'in_progress' | 'fixed' | 'awaiting_verification' | 'closed';
+
+export const TREATMENT_TASK_STATUSES: TreatmentTaskStatus[] = [
+  'open',
+  'in_progress',
+  'fixed',
+  'awaiting_verification',
+  'closed',
+];
+
+export function treatmentTaskStatusLabel(s: TreatmentTaskStatus): string {
+  switch (s) {
+    case 'open':
+      return 'פתוחה';
+    case 'in_progress':
+      return 'בטיפול';
+    case 'fixed':
+      return 'תוקנה';
+    case 'awaiting_verification':
+      return 'ממתינה לאימות';
+    case 'closed':
+      return 'נסגרה';
+  }
+}
+
+export interface TreatmentTaskEvent {
+  kind: 'created' | 'status' | 'owner' | 'note';
+  at: string; // ISO with seconds
+  by_id: string;
+  by_name: string;
+  status?: TreatmentTaskStatus; // for kind 'status'
+  note?: string;
+}
+
+export interface TreatmentTask {
+  id: string;
+  device_id: string;
+  // ---- source linkage (copied once; immutable) ----
+  source_form_id: string;
+  source_form_number: string;
+  source_task_id: string; // the originating completed_task
+  section_key?: string; // stable section identity (Phase 0)
+  system_id: string | null;
+  system_name: string;
+  unit_id: string | null;
+  unit_name: string;
+  subsystem_instance_id?: string | null;
+  // ---- copied fault context (no re-typing) ----
+  part_name: string;
+  description: string; // the fault comment
+  severity?: FaultSeverity;
+  fault_image?: string | null;
+  reported_by_id?: string;
+  reported_by_name?: string;
+  reported_at?: string;
+  // ---- workflow ----
+  status: TreatmentTaskStatus;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  target_date?: string | null; // ISO date
+  notes?: string;
+  after_image?: string | null; // photo after treatment
+  closed_at?: string | null;
+  events: TreatmentTaskEvent[];
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * RCA — חקר תקלה (Phase 3). An investigation opened for significant faults
+ * (severities the admin marks as requiring RCA). Linked to the originating
+ * fault's full context; the content is the structured root-cause analysis.
+ */
+export type RcaStatus = 'open' | 'in_progress' | 'closed';
+
+export function rcaStatusLabel(s: RcaStatus): string {
+  return s === 'open' ? 'פתוח' : s === 'in_progress' ? 'בבדיקה' : 'נסגר';
+}
+
+export interface RcaCase {
+  id: string;
+  device_id: string;
+  // ---- source linkage ----
+  source_form_id: string;
+  source_form_number: string;
+  source_task_id: string;
+  section_key?: string;
+  system_id: string | null;
+  system_name: string;
+  unit_id: string | null;
+  unit_name: string;
+  subsystem_instance_id?: string | null;
+  part_name: string;
+  severity?: FaultSeverity;
+  // ---- RCA content ----
+  event_description: string;
+  root_cause: string;
+  corrective_action: string;
+  preventive_action: string;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  target_date?: string | null;
+  status: RcaStatus;
+  closed_at?: string | null;
+  notes?: string;
+  created_by_id: string;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** A single, immutable event in a task's fault-handling lifecycle. */
 export type FaultEventType =
   | 'discovered' // תקלה התגלתה (marked "לא תקין")

@@ -31,6 +31,7 @@ const groups: NavGroup[] = [
     title: 'תחזוקה ותתי־מערכת',
     items: [
       { to: '/admin/maintenance', label: 'לוח בקרת תחזוקה', icon: 'alert' },
+      { to: '/admin/treatment', label: 'משימות טיפול וחקר', icon: 'clipboard-check' },
       { to: '/admin/subsystems', label: 'תתי־מערכת פיזיות', icon: 'grip' },
       { to: '/admin/schedules', label: 'תדירות בדיקות', icon: 'clock' },
     ],

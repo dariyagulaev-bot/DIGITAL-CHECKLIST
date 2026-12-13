@@ -35,6 +35,8 @@ import type {
   SubsystemInstance,
   InstalledItem,
   InspectionSchedule,
+  TreatmentTask,
+  RcaCase,
 } from '@/types';
 import { resolveSectionKey } from '@/services/sectionIdentity';
 
@@ -79,6 +81,8 @@ export class ChecklistDB extends Dexie {
   subsystem_instances!: Table<SubsystemInstance, string>;
   installed_items!: Table<InstalledItem, string>;
   inspection_schedules!: Table<InspectionSchedule, string>;
+  treatment_tasks!: Table<TreatmentTask, string>;
+  rca_cases!: Table<RcaCase, string>;
 
   constructor(name = 'digital_checklist') {
     super(name);
@@ -495,6 +499,17 @@ export class ChecklistDB extends Dexie {
         }
         if (updated.length) await tx.table('completed_tasks').bulkPut(updated);
       });
+
+    // v23: QUALITY LAYER — treatment tasks + RCA cases (Phase 3). Two additive
+    // tables that sit ON TOP of the existing fault/treatment pipeline (which is
+    // untouched): a managed work-order created from a fault, and a root-cause
+    // investigation for significant faults. No existing row is migrated.
+    this.version(23).stores({
+      treatment_tasks:
+        'id, device_id, status, source_form_id, source_task_id, section_key, subsystem_instance_id, system_id, unit_id, owner_id, target_date',
+      rca_cases:
+        'id, device_id, status, source_form_id, source_task_id, section_key, subsystem_instance_id, system_id, severity',
+    });
   }
 }
 

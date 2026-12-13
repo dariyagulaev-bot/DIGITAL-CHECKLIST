@@ -12,6 +12,7 @@ import { hashPassword } from '@/services/auth';
 import { useToast } from '@/context/ToastContext';
 import { useUnsavedGuard } from '@/context/NavGuardContext';
 import { Spinner } from '@/components/ui';
+import QualitySettingsSection from '@/components/QualitySettingsSection';
 import type { CalibrationPolicy } from '@/types';
 
 export default function SettingsPage() {
@@ -209,6 +210,8 @@ export default function SettingsPage() {
       <button className="btn-primary btn-lg" onClick={save}>
         שמור הגדרות
       </button>
+
+      <QualitySettingsSection />
     </div>
   );
 }
