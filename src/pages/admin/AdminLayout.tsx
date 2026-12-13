@@ -60,6 +60,7 @@ const groups: NavGroup[] = [
     items: [
       { to: '/admin/settings', label: 'הגדרות מערכת', icon: 'settings' },
       { to: '/admin/backup', label: 'גיבוי ושחזור', icon: 'download' },
+      { to: '/admin/audit-mode', label: 'מצב ביקורת', icon: 'shield-check' },
       { to: '/admin/audit', label: 'יומן ביקורת', icon: 'history' },
     ],
   },

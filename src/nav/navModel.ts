@@ -76,6 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'admin-devices', label: 'מכשירים וסנכרון', to: '/admin/devices', icon: 'refresh', can: isAdmin },
       { key: 'admin-settings', label: 'הגדרות מערכת', to: '/admin/settings', icon: 'settings', can: isAdmin },
       { key: 'admin-backup', label: 'גיבוי ושחזור', to: '/admin/backup', icon: 'download', can: isAdmin },
+      { key: 'admin-audit-mode', label: 'מצב ביקורת', to: '/admin/audit-mode', icon: 'shield-check', can: isAdmin },
       { key: 'admin-audit', label: 'יומן ביקורת', to: '/admin/audit', icon: 'history', can: isAdmin },
     ],
   },

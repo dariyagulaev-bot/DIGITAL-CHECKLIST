@@ -46,6 +46,7 @@ import SubsystemLifeFilePage from './pages/admin/SubsystemLifeFilePage';
 import InspectionSchedulesPage from './pages/admin/InspectionSchedulesPage';
 import MaintenanceDashboardPage from './pages/admin/MaintenanceDashboardPage';
 import TreatmentCenterPage from './pages/admin/TreatmentCenterPage';
+import AuditModePage from './pages/admin/AuditModePage';
 import AuditPage from './pages/admin/AuditPage';
 import SettingsPage from './pages/admin/SettingsPage';
 import BackupPage from './pages/admin/BackupPage';
@@ -172,6 +173,7 @@ function AppRoutes() {
         <Route path="templates/:id" element={<TemplateEditorPage />} />
         <Route path="maintenance" element={<MaintenanceDashboardPage />} />
         <Route path="treatment" element={<TreatmentCenterPage />} />
+        <Route path="audit-mode" element={<AuditModePage />} />
         <Route path="subsystems" element={<SubsystemsPage />} />
         <Route path="subsystems/:id" element={<SubsystemLifeFilePage />} />
         <Route path="schedules" element={<InspectionSchedulesPage />} />
