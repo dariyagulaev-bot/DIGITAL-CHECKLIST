@@ -41,9 +41,9 @@ export async function buildDraftContent(templateId: string): Promise<PublishedBl
         image_data: t.image_data,
         no_result: t.no_result,
       };
-      out.push({ type: 'check', sort_order: i, config: cfg });
+      out.push({ type: 'check', sort_order: i, config: cfg, key: b.id });
     } else {
-      out.push({ type: b.type, sort_order: i, config: JSON.parse(JSON.stringify(b.config)) });
+      out.push({ type: b.type, sort_order: i, config: JSON.parse(JSON.stringify(b.config)), key: b.id });
     }
   });
   return out;

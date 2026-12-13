@@ -36,6 +36,7 @@ import type {
   InstalledItem,
   InspectionSchedule,
 } from '@/types';
+import { resolveSectionKey } from '@/services/sectionIdentity';
 
 /**
  * Local, offline-first database (IndexedDB via Dexie).
@@ -469,6 +470,31 @@ export class ChecklistDB extends Dexie {
         'id, device_id, subsystem_instance_id, requirement_block_id, status, [subsystem_instance_id+status], [subsystem_instance_id+requirement_block_id]',
       inspection_schedules: 'id, system_id, rank_id, [system_id+rank_id]',
     });
+
+    // v22: QUALITY LAYER — stable section identity (Phase 0). Adds an indexed
+    // `section_key` to completed_tasks so faults/measurements of "the same
+    // section" can be grouped across בד״חים by a REAL id (never text). New forms
+    // bake it in at creation (forms.ts). This migration BACKFILLS existing forms
+    // from each form's OWN frozen template_snapshot: a check task takes the
+    // template_block_id of the block snapshot sharing its sort_order — an exact,
+    // in-form match, not a heuristic. Flat/legacy forms with no block snapshot
+    // fall back to a per-template positional key, which is still stable across
+    // that template's forms. Purely additive: no result, fault or history row is
+    // altered; only the previously-empty section_key is populated.
+    this.version(22)
+      .stores({
+        completed_tasks: 'id, completed_form_id, result, sort_order, section_key',
+      })
+      .upgrade(async (tx) => {
+        const forms = await tx.table('completed_forms').toArray();
+        const byId = new Map<string, CompletedForm>(forms.map((f: CompletedForm) => [f.id, f]));
+        const tasks = await tx.table('completed_tasks').toArray();
+        const updated = (tasks as CompletedTask[]).filter((t) => !t.section_key);
+        for (const t of updated) {
+          t.section_key = resolveSectionKey(byId.get(t.completed_form_id), t);
+        }
+        if (updated.length) await tx.table('completed_tasks').bulkPut(updated);
+      });
   }
 }
 

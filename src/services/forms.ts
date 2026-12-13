@@ -128,8 +128,8 @@ export async function createDraftForm(params: {
   if (template.published) {
     normalized = template.published.blocks.map((pb, i) =>
       pb.type === 'check'
-        ? { refId: `pub-${i}`, type: 'check', check: pb.config as PublishedCheckConfig }
-        : { refId: `pub-${i}`, type: pb.type, config: JSON.parse(JSON.stringify(pb.config)) }
+        ? { refId: pb.key ?? `pub-${i}`, type: 'check', check: pb.config as PublishedCheckConfig }
+        : { refId: pb.key ?? `pub-${i}`, type: pb.type, config: JSON.parse(JSON.stringify(pb.config)) }
     );
   } else {
     const effBlocks = await getEffectiveBlocks(params.templateId);
@@ -200,6 +200,7 @@ export async function createDraftForm(params: {
       draftTasks.push({
         id: newId(),
         completed_form_id: formId,
+        section_key: n.refId,
         part_name_snapshot: c.part_name,
         action_snapshot: c.action,
         equipment_snapshot: c.equipment,

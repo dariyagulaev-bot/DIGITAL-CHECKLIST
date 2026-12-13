@@ -1,5 +1,6 @@
 import { db } from '@/data/db';
-import type { CalibrationPolicy } from '@/types';
+import type { CalibrationPolicy, RepeatFaultRule } from '@/types';
+import { defaultRepeatFaultRule } from '@/types';
 
 /**
  * Settings service. Key/value store for configurable options
@@ -16,6 +17,15 @@ export const SettingKeys = {
   // §15: optionally require a certifier to be certified themselves (effectively
   // active) for the (system, rank) before they may certify someone in it.
   CERTIFIER_REQUIRE_OWN_COMPETENCY: 'certifier_require_own_competency', // '1' | '0' (default off)
+  // ---- Quality layer (Phase 0 foundations; no UI yet) --------------------
+  // Trend detection on measurements. OFF by default so nothing changes until an
+  // admin opts in. A per-"measurement type" override map lets specific types be
+  // toggled independently; the type key is the measurement's stable identifier
+  // resolved by the trend service (added in a later phase).
+  TREND_DETECTION_ENABLED: 'trend_detection_enabled', // '1' | '0' (default '0')
+  TREND_DETECTION_OVERRIDES: 'trend_detection_overrides', // JSON {typeKey: boolean}
+  // Repeat-fault rule (JSON of RepeatFaultRule). Absent = VERO default.
+  REPEAT_FAULT_RULE: 'repeat_fault_rule',
 } as const;
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -112,4 +122,71 @@ export async function setMeasureDurationDefault(
   if (minutes && minutes > 0) map[k] = Math.round(minutes);
   else delete map[k];
   await setSetting(SettingKeys.MEASURE_DURATION_DEFAULTS, JSON.stringify(map));
+}
+
+// ---- Quality layer (Phase 0): trend detection + repeat-fault rule ---------
+// Pure settings access with safe defaults. No behavior changes until an admin
+// opts in; these are read by the (later) trend/repeat services, never by the
+// execution/approval pipeline.
+
+/** Global trend-detection switch (default OFF — nothing changes until enabled). */
+export async function getTrendDetectionEnabled(): Promise<boolean> {
+  return (await getSetting(SettingKeys.TREND_DETECTION_ENABLED)) === '1';
+}
+
+export async function setTrendDetectionEnabled(on: boolean): Promise<void> {
+  await setSetting(SettingKeys.TREND_DETECTION_ENABLED, on ? '1' : '0');
+}
+
+/** Per-measurement-type overrides ({typeKey: boolean}); absent key = use global. */
+export async function getTrendDetectionOverrides(): Promise<Record<string, boolean>> {
+  const raw = await getSetting(SettingKeys.TREND_DETECTION_OVERRIDES);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
+export async function setTrendDetectionOverride(typeKey: string, on: boolean | null): Promise<void> {
+  const map = await getTrendDetectionOverrides();
+  if (on === null) delete map[typeKey];
+  else map[typeKey] = on;
+  await setSetting(SettingKeys.TREND_DETECTION_OVERRIDES, JSON.stringify(map));
+}
+
+/** Resolve the effective trend setting for a measurement type (override ?? global). */
+export async function isTrendEnabledFor(typeKey: string): Promise<boolean> {
+  const overrides = await getTrendDetectionOverrides();
+  if (Object.prototype.hasOwnProperty.call(overrides, typeKey)) return overrides[typeKey];
+  return getTrendDetectionEnabled();
+}
+
+/** The admin-configured repeat-fault rule, or the VERO default when unset/invalid. */
+export async function getRepeatFaultRule(): Promise<RepeatFaultRule> {
+  const raw = await getSetting(SettingKeys.REPEAT_FAULT_RULE);
+  if (!raw) return defaultRepeatFaultRule();
+  try {
+    const r = JSON.parse(raw) as Partial<RepeatFaultRule>;
+    if (
+      (r.mode === 'count_in_window' || r.mode === 'count_in_last_n') &&
+      typeof r.threshold === 'number' &&
+      r.threshold > 0
+    ) {
+      return {
+        mode: r.mode,
+        threshold: Math.round(r.threshold),
+        window_months: r.window_months && r.window_months > 0 ? Math.round(r.window_months) : undefined,
+        last_n: r.last_n && r.last_n > 0 ? Math.round(r.last_n) : undefined,
+      };
+    }
+  } catch {
+    /* fall through to default */
+  }
+  return defaultRepeatFaultRule();
+}
+
+export async function setRepeatFaultRule(rule: RepeatFaultRule): Promise<void> {
+  await setSetting(SettingKeys.REPEAT_FAULT_RULE, JSON.stringify(rule));
 }

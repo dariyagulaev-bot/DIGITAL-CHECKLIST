@@ -209,6 +209,16 @@ export interface PublishedBlock {
   type: BlockType;
   sort_order: number;
   config: PublishedCheckConfig | BlockConfig;
+  /**
+   * STABLE section identity, carried verbatim from the source template block id
+   * and preserved across re-publishes (the admin edits a block in place, so its
+   * id is stable; deleting & recreating is genuinely a new section). It is the
+   * durable key that ties faults/measurements of "the same section" together
+   * ACROSS בד״חים and template versions — a real id, never text similarity.
+   * Optional for backward-compatibility: published snapshots made before this
+   * field fall back to the positional `pub-<index>` key.
+   */
+  key?: string;
 }
 
 /** One entry in a template's version history. */
@@ -721,6 +731,26 @@ export interface CompletedForm {
  */
 export type FaultSeverity = 'light' | 'medium' | 'severe';
 
+/**
+ * ADMIN-configurable rule for when a fault on a given section counts as a
+ * REPEAT fault (תקלה חוזרת). Evaluated over the fault history of ONE section
+ * (grouped by the stable `section_key`), never by text. Quality layer only — it
+ * flags a pattern for attention and never changes a historical result.
+ */
+export interface RepeatFaultRule {
+  /** 'count_in_window': N faults within the last `window_months` months.
+   *  'count_in_last_n': N of the last `last_n` inspections of the section were faults. */
+  mode: 'count_in_window' | 'count_in_last_n';
+  threshold: number; // N — how many faults trigger the flag (e.g. 3)
+  window_months?: number; // for 'count_in_window' (e.g. 6)
+  last_n?: number; // for 'count_in_last_n' (e.g. 5)
+}
+
+/** VERO default repeat-fault rule: 3 faults within 6 months. */
+export function defaultRepeatFaultRule(): RepeatFaultRule {
+  return { mode: 'count_in_window', threshold: 3, window_months: 6 };
+}
+
 /** Human labels + ordering for fault severities (highest last). */
 export const FAULT_SEVERITIES: FaultSeverity[] = ['light', 'medium', 'severe'];
 export function faultSeverityLabel(s: FaultSeverity | undefined): string {
@@ -835,6 +865,14 @@ export interface TrackingFaultSnapshot {
 export interface CompletedTask {
   id: string;
   completed_form_id: string;
+  /**
+   * STABLE section identity (quality layer): the source block key, frozen at
+   * form creation. Equal for "the same section" across different בד״חים, which
+   * makes repeat-fault detection and measurement trends work by REAL id rather
+   * than by text. Optional: forms created before this field are backfilled from
+   * their own template_snapshot block (matched by sort_order) on DB upgrade.
+   */
+  section_key?: string;
   part_name_snapshot: string;
   action_snapshot: string;
   equipment_snapshot: string; // legacy single-string fallback
