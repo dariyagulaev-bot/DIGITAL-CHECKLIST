@@ -558,6 +558,37 @@ export interface TrackedItemConfig {
   alert_lead_days?: number;
   /** What happens once the computed replacement/expiry date has passed. */
   overdue_policy: OverduePolicy;
+  /**
+   * Additional COUNTER life-limits (hours / cycles / custom) beyond the date
+   * cycle above (Phase 2). Optional and additive: when absent the item is
+   * governed purely by the date cycle, exactly as before. The date cycle and
+   * these are combined by {@link LifeCondition} "earliest wins" logic.
+   */
+  life_conditions?: LifeCondition[];
+}
+
+/**
+ * A single LIFE-LIMIT condition for a tracked item (quality layer, Phase 2).
+ * Extends the single date-based replacement cycle so a part can be governed by
+ * several limits at once — e.g. "5 years OR 1000 cycles, whichever comes first".
+ * 'time' counts calendar age (via TimeSpan + anchor); the counter kinds compare a
+ * recorded reading against a maximum USAGE since install. VERO evaluates them all
+ * and reports which one is the limiting (earliest) condition.
+ */
+export type LifeConditionKind = 'time' | 'hours' | 'cycles' | 'custom';
+
+export interface LifeCondition {
+  id: string; // stable id within the requirement (ties readings to the condition)
+  kind: LifeConditionKind;
+  label?: string; // display name (required for 'custom', e.g. "הפעלות משאבה")
+  // kind 'time':
+  cycle?: TimeSpan; // the maximum age
+  anchor?: ReplacementAnchor; // which date to count from (default 'install')
+  // counter kinds (hours / cycles / custom):
+  limit?: number; // maximum usage since install (e.g. 1000)
+  unit_label?: string; // display unit for a counter (e.g. "שעות", "מחזורים")
+  // approaching threshold: days for 'time', count units for counters.
+  lead?: number;
 }
 
 export type BlockConfig =
@@ -1552,6 +1583,17 @@ export interface InstalledItem {
   replacement_cycle?: TimeSpan | null;
   replacement_anchor?: ReplacementAnchor;
   replacement_due?: string | null; // computed ISO date (anchor + cycle)
+  // ---- life conditions (Phase 2) ----
+  /** Counter life-limits frozen from the requirement at install (immutable per
+   *  item, like replacement_cycle). Combined with the date cycle above. */
+  life_conditions?: LifeCondition[];
+  /** Counter reading recorded AT install, per LifeCondition id (the starting
+   *  point; usage = current − baseline). */
+  counter_baseline?: Record<string, number>;
+  /** Latest counter reading, per LifeCondition id. */
+  counter_current?: Record<string, number>;
+  /** Date of the latest counter reading. */
+  counter_as_of?: string;
   // ---- lifecycle ----
   status: 'active' | 'replaced';
   replaced_at?: string | null;

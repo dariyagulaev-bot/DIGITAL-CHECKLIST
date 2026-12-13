@@ -10,7 +10,7 @@ import { getSystem } from '@/services/systems';
 import { getUnit } from '@/services/units';
 import { listAudit } from '@/services/audit';
 import {
-  itemValidity,
+  itemLifeStatus,
   itemValidityLabel,
   requirementKey,
   scheduleStatus,
@@ -23,6 +23,7 @@ import { useToast } from '@/context/ToastContext';
 import { Modal, Spinner } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import QualityInsightsPanel from '@/components/QualityInsightsPanel';
+import ItemLifeView from '@/components/ItemLifeView';
 import type {
   AuditEntry,
   InstalledItem,
@@ -248,7 +249,7 @@ export default function SubsystemLifeFilePage() {
         ) : (
           <div className="space-y-3">
             {reqViews.map(({ req, current, history }) => {
-              const v = current ? itemValidity(current, req.config.alert_lead_days ?? 30) : 'unknown';
+              const v = current ? itemLifeStatus(current).overall : 'unknown';
               const open = expanded.has(req.blockId);
               const past = history.filter((h) => h.status !== 'active');
               return (
@@ -272,6 +273,7 @@ export default function SubsystemLifeFilePage() {
                       {current.replacement_due && <div>מועד החלפה: {current.replacement_due}</div>}
                     </div>
                   )}
+                  {current && <ItemLifeView item={current} actor={actor} notify={notify} onUpdated={load} />}
                   {past.length > 0 && (
                     <div className="mt-2">
                       <button className="link text-[12.5px]" onClick={() => toggle(req.blockId)}>

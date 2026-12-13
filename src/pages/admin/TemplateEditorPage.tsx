@@ -62,6 +62,8 @@ import type {
   ItemDateField,
   TimeUnit,
   OverduePolicy,
+  LifeCondition,
+  LifeConditionKind,
 } from '@/types';
 
 /** Block-type presentation (label + icon) for the add menu and the list. */
@@ -1217,12 +1219,32 @@ function TrackedItemEditor({ block, onClose, onSaved }: { block: TemplateBlock; 
   const [anchor, setAnchor] = useState(cfg.replacement_anchor ?? 'install');
   const [leadDays, setLeadDays] = useState<number>(cfg.alert_lead_days ?? 30);
   const [policy, setPolicy] = useState<OverduePolicy>(cfg.overdue_policy ?? 'warn');
+  // Phase 2 — additional COUNTER life conditions (hours / cycles / custom).
+  const [lifeConds, setLifeConds] = useState<LifeCondition[]>(
+    (cfg.life_conditions ?? []).filter((c) => c.kind !== 'time').map((c) => ({ ...c }))
+  );
+
+  const addLifeCond = (kind: LifeConditionKind) =>
+    setLifeConds((prev) => [...prev, { id: newId(), kind, limit: kind === 'hours' ? 500 : 1000, lead: 0 }]);
+  const updateLifeCond = (id: string, patch: Partial<LifeCondition>) =>
+    setLifeConds((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  const removeLifeCond = (id: string) => setLifeConds((prev) => prev.filter((c) => c.id !== id));
 
   const toggleDate = (f: ItemDateField) =>
     setDateFields((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
 
   const save = async () => {
     const ordered = DATE_FIELD_ORDER.filter((f) => dateFields.includes(f));
+    const cleanConds = lifeConds
+      .filter((c) => (c.limit ?? 0) > 0 && (c.kind !== 'custom' || (c.label ?? '').trim()))
+      .map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        label: c.label?.trim() || undefined,
+        limit: Math.max(1, Math.round(c.limit ?? 0)),
+        unit_label: c.unit_label?.trim() || undefined,
+        lead: Math.max(0, Math.round(c.lead ?? 0)),
+      }));
     const next: TrackedItemConfig = {
       req_id: cfg.req_id ?? newId(),
       name: name.trim() || 'פריט במעקב',
@@ -1235,9 +1257,17 @@ function TrackedItemEditor({ block, onClose, onSaved }: { block: TemplateBlock; 
       replacement_anchor: anchor,
       alert_lead_days: Math.max(0, leadDays),
       overdue_policy: policy,
+      life_conditions: cleanConds.length ? cleanConds : undefined,
     };
     await updateBlockConfig(block.id, next);
     onSaved();
+  };
+
+  const KIND_LABEL: Record<LifeConditionKind, string> = {
+    time: 'זמן',
+    hours: 'שעות הפעלה',
+    cycles: 'מחזורים / הפעלות',
+    custom: 'מונה מותאם',
   };
 
   return (
@@ -1329,6 +1359,84 @@ function TrackedItemEditor({ block, onClose, onSaved }: { block: TemplateBlock; 
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Phase 2 — additional life limits (counters): "earliest wins" */}
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-ink-700">מגבלות חיים נוספות</span>
+            <div className="flex gap-1.5">
+              {(['hours', 'cycles', 'custom'] as LifeConditionKind[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => addLifeCond(k)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1 text-[12px] text-ink-600 hover:border-brand-400 hover:text-brand-700"
+                >
+                  + {KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1 text-[11.5px] text-ink-400">
+            מעבר למחזור הזמן — הפריט מגיע לסוף חיים גם לפי שעות/מחזורים/מונה. VERO קובע לפי התנאי המוקדם ביותר.
+          </p>
+          {lifeConds.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {lifeConds.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                  <span className="badge border-brand-200 bg-brand-50 text-brand-700">{KIND_LABEL[c.kind]}</span>
+                  {c.kind === 'custom' && (
+                    <div>
+                      <label className="label">שם המונה</label>
+                      <input
+                        className="input w-40"
+                        value={c.label ?? ''}
+                        onChange={(e) => updateLifeCond(c.id, { label: e.target.value })}
+                        placeholder="למשל: הפעלות משאבה"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="label">מגבלה</label>
+                    <input
+                      type="number"
+                      min={1}
+                      className="input w-28"
+                      value={c.limit ?? 0}
+                      onChange={(e) => updateLifeCond(c.id, { limit: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">יחידה</label>
+                    <input
+                      className="input w-28"
+                      value={c.unit_label ?? ''}
+                      onChange={(e) => updateLifeCond(c.id, { unit_label: e.target.value })}
+                      placeholder={c.kind === 'hours' ? 'שעות' : c.kind === 'cycles' ? 'מחזורים' : 'יחידות'}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">התראה מראש</label>
+                    <input
+                      type="number"
+                      min={0}
+                      className="input w-24"
+                      value={c.lead ?? 0}
+                      onChange={(e) => updateLifeCond(c.id, { lead: Number(e.target.value) })}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeLifeCond(c.id)}
+                    className="btn-secondary btn-sm text-fault-600"
+                  >
+                    הסר
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

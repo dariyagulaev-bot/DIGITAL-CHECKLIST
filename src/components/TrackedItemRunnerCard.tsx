@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { InstalledItemFormModal } from '@/components/InstalledItemForm';
 import { verifyItem } from '@/services/installedItems';
-import { itemValidity, itemValidityLabel, requirementKey, spanLabel } from '@/services/maintenance';
+import { itemLifeStatus, itemValidityLabel, requirementKey, spanLabel } from '@/services/maintenance';
 import type { CompletedBlock, InstalledItem, ItemValidity, TrackedItemConfig } from '@/types';
 
 type Actor = { id: string; full_name: string };
@@ -42,7 +42,7 @@ export function TrackedItemRunnerCard({
 }) {
   const cfg = block.config_snapshot as TrackedItemConfig;
   const req = { blockId: requirementKey(block.template_block_id, cfg), config: cfg };
-  const v: ItemValidity = item ? itemValidity(item, cfg.alert_lead_days ?? 30) : 'unknown';
+  const v: ItemValidity = item ? itemLifeStatus(item).overall : 'unknown';
   const overdueBlocking = v === 'overdue' && cfg.overdue_policy === 'block';
   const [form, setForm] = useState<null | { mode: 'install' | 'replace' }>(null);
   const [busy, setBusy] = useState(false);

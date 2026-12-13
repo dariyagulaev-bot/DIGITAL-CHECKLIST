@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { installItem, replaceItem, updateItem } from '@/services/installedItems';
 import { spanLabel } from '@/services/maintenance';
 import { Modal } from '@/components/ui';
-import type { InstalledItem, ItemDateField, TrackedItemConfig } from '@/types';
+import type { InstalledItem, ItemDateField, LifeCondition, TrackedItemConfig } from '@/types';
+
+const COUNTER_FALLBACK: Record<string, string> = { hours: 'שעות', cycles: 'מחזורים', custom: 'יחידות' };
+const counterLabel = (c: LifeCondition): string =>
+  c.label || (c.kind === 'hours' ? 'שעות הפעלה' : c.kind === 'cycles' ? 'מחזורים' : 'מונה');
 
 type Actor = { id: string; full_name: string };
 
@@ -52,6 +56,18 @@ export function InstalledItemFormModal({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Phase 2 — counter life conditions (hours / cycles / custom). The reading at
+  // install is the baseline; usage is measured from it. Optional.
+  const counterConds = (cfg.life_conditions ?? []).filter((c) => c.kind !== 'time');
+  const [readings, setReadings] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const c of counterConds) {
+      const v = (mode === 'edit' ? src?.counter_current?.[c.id] : undefined) ?? undefined;
+      init[c.id] = v === undefined ? '' : String(v);
+    }
+    return init;
+  });
+
   const showDate = (f: ItemDateField) => cfg.date_fields.includes(f);
 
   const save = async () => {
@@ -74,13 +90,23 @@ export function InstalledItemFormModal({
         in_service_date: showDate('in_service') ? inService || undefined : undefined,
         custom_date: showDate('custom') ? custom || undefined : undefined,
       };
+      // Collect counter baseline readings (empty = not recorded).
+      const baseline: Record<string, number> = {};
+      for (const c of counterConds) {
+        const raw = readings[c.id]?.trim();
+        if (raw !== undefined && raw !== '' && Number.isFinite(Number(raw))) baseline[c.id] = Number(raw);
+      }
+      const life = cfg.life_conditions?.length ? cfg.life_conditions : undefined;
+      const counters = Object.keys(baseline).length
+        ? { counter_baseline: baseline, counter_current: { ...baseline } }
+        : {};
       if (mode === 'edit' && existing) {
         await updateItem(existing.id, dates, actor);
         notify('הפריט עודכן', 'ok');
       } else if (mode === 'replace' && replacing) {
         await replaceItem(
           replacing.id,
-          { ...dates, replacement_cycle: cfg.replacement_cycle ?? null, replacement_anchor: cfg.replacement_anchor, actor },
+          { ...dates, replacement_cycle: cfg.replacement_cycle ?? null, replacement_anchor: cfg.replacement_anchor, life_conditions: life, ...counters, actor },
           reason.trim() || undefined
         );
         notify('הפריט הוחלף — הישן נשמר בהיסטוריה', 'ok');
@@ -92,6 +118,8 @@ export function InstalledItemFormModal({
           ...dates,
           replacement_cycle: cfg.replacement_cycle ?? null,
           replacement_anchor: cfg.replacement_anchor,
+          life_conditions: life,
+          ...counters,
           actor,
         });
         notify('הפריט הותקן', 'ok');
@@ -165,6 +193,31 @@ export function InstalledItemFormModal({
             </div>
           )}
         </div>
+        {counterConds.length > 0 && mode !== 'edit' && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="mb-1 text-[13px] font-medium text-ink-700">קריאת מונה בעת ההתקנה (רשות)</div>
+            <p className="mb-2 text-[11.5px] text-ink-400">
+              הערך שמוזן כאן הוא נקודת ההתחלה. ניצול החיים נמדד ממנו. ניתן לעדכן את הקריאה בהמשך בתיק החיים.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {counterConds.map((c) => (
+                <div key={c.id}>
+                  <label className="label">
+                    {counterLabel(c)}
+                    {c.limit ? ` (מגבלה ${c.limit} ${c.unit_label || COUNTER_FALLBACK[c.kind]})` : ''}
+                  </label>
+                  <input
+                    type="number"
+                    className="input"
+                    value={readings[c.id] ?? ''}
+                    onChange={(e) => setReadings((p) => ({ ...p, [c.id]: e.target.value }))}
+                    placeholder="קריאה נוכחית"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {mode === 'replace' && (
           <div>
             <label className="label">סיבת ההחלפה (רשות)</label>

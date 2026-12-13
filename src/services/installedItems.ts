@@ -2,7 +2,7 @@ import { db } from '@/data/db';
 import { newId, nowIso, getDeviceId } from './ids';
 import { logAudit } from './audit';
 import { computeReplacementDue } from './maintenance';
-import type { InstalledItem, ReplacementAnchor, TimeSpan } from '@/types';
+import type { InstalledItem, LifeCondition, ReplacementAnchor, TimeSpan } from '@/types';
 
 /**
  * PERSISTENT installed items (פריטים מתחלפים / בעלי תוקף). An item lives inside a
@@ -25,6 +25,10 @@ export interface InstallItemInput {
   custom_date?: string;
   replacement_cycle?: TimeSpan | null;
   replacement_anchor?: ReplacementAnchor;
+  // Phase 2 — life conditions (counters) snapshot + initial readings.
+  life_conditions?: LifeCondition[];
+  counter_baseline?: Record<string, number>;
+  counter_current?: Record<string, number>;
   actor: { id: string; full_name: string };
 }
 
@@ -57,6 +61,12 @@ function buildItem(input: InstallItemInput, previousItemId: string | null): Inst
     replacement_cycle: input.replacement_cycle ?? null,
     replacement_anchor: input.replacement_anchor,
     replacement_due: computeReplacementDue(base),
+    // Phase 2: freeze life conditions + initial counter readings. Current
+    // defaults to the baseline (0 usage) when not provided.
+    life_conditions: input.life_conditions?.length ? input.life_conditions : undefined,
+    counter_baseline: input.counter_baseline,
+    counter_current: input.counter_current ?? input.counter_baseline,
+    counter_as_of: input.counter_current || input.counter_baseline ? (input.install_date ?? now) : undefined,
     status: 'active',
     previous_item_id: previousItemId,
     created_at: now,
@@ -167,6 +177,36 @@ export async function updateItem(
     field: item.subsystem_instance_id,
     old_value: `install=${item.install_date ?? ''};due=${item.replacement_due ?? ''}`,
     new_value: `install=${merged.install_date ?? ''};due=${replacement_due ?? ''}`,
+  });
+}
+
+/**
+ * Record the latest counter reading(s) for an active item (Phase 2). Merges into
+ * the existing readings and stamps the as-of date; audited. This is the ONLY
+ * ongoing data entry for counter life-limits, and it is optional — nothing here
+ * is required to run or submit a בד״ח.
+ */
+export async function updateCounters(
+  itemId: string,
+  readings: Record<string, number>,
+  actor: { id: string; full_name: string },
+  asOf?: string
+): Promise<void> {
+  const item = await db.installed_items.get(itemId);
+  if (!item) throw new Error('הפריט לא נמצא');
+  if (item.status !== 'active') throw new Error('לא ניתן לעדכן מונה של פריט שהוחלף (היסטורי).');
+  const merged = { ...(item.counter_current ?? {}), ...readings };
+  const when = asOf || nowIso().slice(0, 10);
+  await db.installed_items.update(itemId, { counter_current: merged, counter_as_of: when, updated_at: nowIso() });
+  await logAudit({
+    user_id: actor.id,
+    user_name: actor.full_name,
+    action: 'ITEM_COUNTER_UPDATE',
+    entity_type: 'installed_item',
+    entity_id: itemId,
+    field: item.subsystem_instance_id,
+    old_value: JSON.stringify(item.counter_current ?? {}),
+    new_value: `${JSON.stringify(merged)};as_of=${when}`,
   });
 }
 
