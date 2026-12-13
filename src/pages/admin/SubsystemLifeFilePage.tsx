@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { Modal, Spinner } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import QualityInsightsPanel from '@/components/QualityInsightsPanel';
 import type {
   AuditEntry,
   InstalledItem,
@@ -235,6 +236,9 @@ export default function SubsystemLifeFilePage() {
           </div>
         </div>
       </section>
+
+      {/* Quality insights (read-only): measurement trends + repeat faults */}
+      <QualityInsightsPanel subsystemInstanceId={sub.id} />
 
       {/* installed items + history */}
       <section className="card p-5">
