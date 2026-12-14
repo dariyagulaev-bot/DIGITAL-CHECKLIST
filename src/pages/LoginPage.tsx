@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { db, dbUpgradeBlocked } from '@/data/db';
+import { dbUpgradeBlocked } from '@/data/db';
 import { VeroLogo, VeroMark } from '@/components/VeroLogo';
 import { Icon } from '@/components/Icon';
 
@@ -55,25 +55,8 @@ export default function LoginPage() {
     if (user) navigate('/', { replace: true });
   }, [user, navigate]);
 
-  // Proactive health check: if local storage is blocked OR the DB can't open
-  // (e.g. an older VERO tab is blocking the upgrade), warn BEFORE the user types
-  // instead of letting the login button silently hang.
-  useEffect(() => {
-    (async () => {
-      try {
-        if (typeof indexedDB === 'undefined') {
-          setDbWarn(DB_HELP);
-          return;
-        }
-        await withTimeout(db.users.count(), 6000); // throws/times out if the DB can't open
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'TimeoutError' || dbUpgradeBlocked)
-          setDbWarn(DB_BUSY_HELP);
-        else if (dbUnavailable(err)) setDbWarn(DB_HELP);
-      }
-    })();
-  }, []);
-
+  // No proactive banner — normal use shows nothing. A reason is surfaced only if
+  // a login attempt actually fails, so the button is never silently dead.
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
