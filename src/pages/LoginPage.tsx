@@ -1,10 +1,32 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { db } from '@/data/db';
 import { VeroLogo, VeroMark } from '@/components/VeroLogo';
 import { Icon } from '@/components/Icon';
 
 const APP_VERSION = 'v1.0.0';
+
+/**
+ * Translate a login failure into a clear Hebrew message. The most common cause
+ * on an offline (file://) delivery is a browser that blocks local storage
+ * (IndexedDB) — e.g. Firefox opening a file directly, or a private/incognito
+ * window — in which case the DB query THROWS rather than returning no user.
+ * Without this, the thrown error was swallowed and the login button looked dead.
+ */
+function dbUnavailable(err?: unknown): boolean {
+  if (typeof indexedDB === 'undefined') return true;
+  const name = (err as { name?: string })?.name ?? '';
+  const msg = String((err as { message?: string })?.message ?? err ?? '');
+  return (
+    /SecurityError|InvalidStateError|OpenFailedError|UnknownError|NotFoundError|DatabaseClosed|VersionError|QuotaExceeded/i.test(
+      name,
+    ) || /indexeddb|operation is insecure|mutation operation|database/i.test(msg)
+  );
+}
+
+const DB_HELP =
+  'הדפדפן חוסם שמירת נתונים מקומית. פתחו את VERO ב‑Chrome או Edge (לא בחלון פרטי/incognito), ולא מתוך קובץ ZIP — חלצו את הקובץ תחילה.';
 
 export default function LoginPage() {
   const { login, user } = useAuth();
@@ -13,11 +35,28 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
+  const [dbWarn, setDbWarn] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });
   }, [user, navigate]);
+
+  // Proactive health check: if local storage is blocked, warn BEFORE the user
+  // types, instead of letting the login button silently fail.
+  useEffect(() => {
+    (async () => {
+      try {
+        if (typeof indexedDB === 'undefined') {
+          setDbWarn(DB_HELP);
+          return;
+        }
+        await db.users.count(); // trivial read — throws if the DB can't open
+      } catch (err) {
+        if (dbUnavailable(err)) setDbWarn(DB_HELP);
+      }
+    })();
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,6 +69,10 @@ export default function LoginPage() {
         return;
       }
       navigate('/', { replace: true });
+    } catch (err) {
+      // Never leave the button looking unresponsive — always surface a reason.
+      console.error('Login failed', err);
+      setError(dbUnavailable(err) ? DB_HELP : 'אירעה שגיאה בהתחברות. נסו שוב.');
     } finally {
       setBusy(false);
     }
@@ -56,6 +99,13 @@ export default function LoginPage() {
               התחברות למערכת
             </h1>
           </div>
+
+          {dbWarn && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-pending-200 bg-pending-50 px-4 py-3 text-[13px] font-medium text-pending-800">
+              <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
+              <span>{dbWarn}</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="space-y-4">
             <Field
