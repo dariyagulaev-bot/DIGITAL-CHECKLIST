@@ -71,8 +71,11 @@ export default function LoginPage() {
       navigate('/', { replace: true });
     } catch (err) {
       // Never leave the button looking unresponsive — always surface a reason.
+      // A blocked database is shown once, in the banner above; don't also repeat
+      // it as a red error.
       console.error('Login failed', err);
-      setError(dbUnavailable(err) ? DB_HELP : 'אירעה שגיאה בהתחברות. נסו שוב.');
+      if (dbUnavailable(err)) setDbWarn(DB_HELP);
+      else setError('אירעה שגיאה בהתחברות. נסו שוב.');
     } finally {
       setBusy(false);
     }
