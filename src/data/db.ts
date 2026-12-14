@@ -514,3 +514,30 @@ export class ChecklistDB extends Dexie {
 }
 
 export const db = new ChecklistDB();
+
+/**
+ * Multi-tab safety. Opening a NEWER VERO build while an OLDER one is still open
+ * in another tab triggers an IndexedDB version upgrade that the browser BLOCKS
+ * until the old connection closes — with no error, so the new tab would hang
+ * silently (a dead login button). These handlers prevent that:
+ *   • versionchange: when another tab needs to upgrade, we release our handle.
+ *   • blocked: if OUR upgrade is held up by an old tab, record it so the UI can
+ *     tell the user to close the other VERO window.
+ */
+export let dbUpgradeBlocked = false;
+try {
+  db.on('versionchange', () => {
+    try {
+      db.close();
+    } catch {
+      /* ignore */
+    }
+  });
+  db.on('blocked', () => {
+    dbUpgradeBlocked = true;
+    // eslint-disable-next-line no-console
+    console.warn('IndexedDB upgrade blocked by another open VERO tab/window.');
+  });
+} catch {
+  /* older environments may not expose these events */
+}

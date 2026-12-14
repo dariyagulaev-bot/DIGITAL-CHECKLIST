@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { db } from '@/data/db';
+import { db, dbUpgradeBlocked } from '@/data/db';
 import { VeroLogo, VeroMark } from '@/components/VeroLogo';
 import { Icon } from '@/components/Icon';
 
 const APP_VERSION = 'v1.0.0';
+
+/** Reject after `ms` so the DB can never hang the UI without feedback. */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new DOMException('timeout', 'TimeoutError')), ms),
+    ),
+  ]);
+}
 
 /**
  * Translate a login failure into a clear Hebrew message. The most common cause
@@ -28,6 +38,9 @@ function dbUnavailable(err?: unknown): boolean {
 const DB_HELP =
   'הדפדפן חוסם שמירת נתונים מקומית. פתחו את VERO ב‑Chrome או Edge (לא בחלון פרטי/incognito), ולא מתוך קובץ ZIP — חלצו את הקובץ תחילה.';
 
+const DB_BUSY_HELP =
+  'מסד הנתונים לא מגיב — ייתכן שחלון או לשונית אחרת של VERO פתוחה וחוסמת. סגרו כל חלון VERO אחר, ואז רעננו את העמוד (F5).';
+
 export default function LoginPage() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
@@ -42,8 +55,9 @@ export default function LoginPage() {
     if (user) navigate('/', { replace: true });
   }, [user, navigate]);
 
-  // Proactive health check: if local storage is blocked, warn BEFORE the user
-  // types, instead of letting the login button silently fail.
+  // Proactive health check: if local storage is blocked OR the DB can't open
+  // (e.g. an older VERO tab is blocking the upgrade), warn BEFORE the user types
+  // instead of letting the login button silently hang.
   useEffect(() => {
     (async () => {
       try {
@@ -51,9 +65,11 @@ export default function LoginPage() {
           setDbWarn(DB_HELP);
           return;
         }
-        await db.users.count(); // trivial read — throws if the DB can't open
+        await withTimeout(db.users.count(), 6000); // throws/times out if the DB can't open
       } catch (err) {
-        if (dbUnavailable(err)) setDbWarn(DB_HELP);
+        if ((err as { name?: string })?.name === 'TimeoutError' || dbUpgradeBlocked)
+          setDbWarn(DB_BUSY_HELP);
+        else if (dbUnavailable(err)) setDbWarn(DB_HELP);
       }
     })();
   }, []);
@@ -63,7 +79,7 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      const u = await login(username, password);
+      const u = await withTimeout(login(username, password), 8000);
       if (!u) {
         setError('שם משתמש או סיסמה שגויים, או שהמשתמש אינו פעיל.');
         return;
@@ -71,10 +87,12 @@ export default function LoginPage() {
       navigate('/', { replace: true });
     } catch (err) {
       // Never leave the button looking unresponsive — always surface a reason.
-      // A blocked database is shown once, in the banner above; don't also repeat
-      // it as a red error.
+      // A DB problem is shown once, in the banner above; don't also repeat it as
+      // a red error.
       console.error('Login failed', err);
-      if (dbUnavailable(err)) setDbWarn(DB_HELP);
+      if ((err as { name?: string })?.name === 'TimeoutError' || dbUpgradeBlocked)
+        setDbWarn(DB_BUSY_HELP);
+      else if (dbUnavailable(err)) setDbWarn(DB_HELP);
       else setError('אירעה שגיאה בהתחברות. נסו שוב.');
     } finally {
       setBusy(false);
