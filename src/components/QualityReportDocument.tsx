@@ -26,23 +26,40 @@ const TONE: Record<RowTone, { bg: string; fg: string; bd: string; accent: string
   neutral: { bg: '#f3f5f8', fg: '#51607a', bd: '#e3e8f0', accent: '#8a98ad' },
 };
 
+const BADGE_BORDER = '#dde4ee';
+
+/**
+ * Executive-grade status chip: neutral white chip with a dark slate label and
+ * a single small colour dot carrying the status. No filled colour blocks — the
+ * document reads as a management report, not a dashboard.
+ */
 function Badge({ text, tone }: { text: string; tone: RowTone }) {
   const c = TONE[tone];
   return (
     <span
       style={{
-        display: 'inline-block',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
         fontSize: 10.5,
-        fontWeight: 700,
+        fontWeight: 600,
         padding: '2px 9px',
-        borderRadius: 999,
-        background: c.bg,
-        color: c.fg,
-        border: `1px solid ${c.bd}`,
+        borderRadius: 6,
+        background: '#ffffff',
+        color: '#3f4a5e',
+        border: `1px solid ${BADGE_BORDER}`,
         whiteSpace: 'nowrap',
-        letterSpacing: 0.2,
       }}
     >
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 999,
+          background: c.accent,
+          flexShrink: 0,
+        }}
+      />
       {text}
     </span>
   );
