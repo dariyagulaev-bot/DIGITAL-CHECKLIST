@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Icon } from '@/components/Icon';
 import { Spinner, EmptyState } from '@/components/ui';
+import { QualityReportPanel } from '@/components/QualityReportPanel';
 import { isAdmin } from '@/services/rbac';
 import { dots } from '@/services/dates';
 import {
@@ -185,6 +186,9 @@ export default function QualityDashboardPage() {
               </div>
             </section>
           )}
+
+          {/* PDF reports by category */}
+          <QualityReportPanel />
 
           <p className="text-center text-xs text-ink-400">
             עודכן {dots(snap.generated_at)} · כל מספר מקושר למרכז המקור שלו — אין חישוב כפול.

@@ -11,6 +11,9 @@ export interface PdfFooter {
   number: string;
   date: string;
   time: string;
+  /** When set, the footer reads "<title> | <date> <time> | עמוד X מתוך Y" instead
+   *  of the בד״ח-specific line. Used by the quality reports. */
+  title?: string;
 }
 
 /** Draw the footer line to a crisp PNG (Hebrew/RTL via the canvas API). */
@@ -80,7 +83,9 @@ export async function elementToPdf(
   const footerPngs: Array<{ url: string; ratio: number } | null> = [];
   if (footer) {
     for (let p = 1; p <= totalPages; p++) {
-      const line = `מס' בד״ח: ${footer.number} | ${footer.date} ${footer.time} | עמוד ${p} מתוך ${totalPages}`;
+      const line = footer.title
+        ? `${footer.title} | ${footer.date} ${footer.time} | עמוד ${p} מתוך ${totalPages}`
+        : `מס' בד״ח: ${footer.number} | ${footer.date} ${footer.time} | עמוד ${p} מתוך ${totalPages}`;
       footerPngs.push(await footerImage(line));
     }
   }
