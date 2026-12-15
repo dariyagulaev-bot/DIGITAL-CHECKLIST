@@ -8,19 +8,22 @@ import type { QualityReport, ReportRow, RowTone } from '@/services/qualityReport
  * off-screen, then handed to elementToPdf().
  */
 
-const NAVY = '#1e3a5f';
-const NAVY_SOFT = '#345286';
-const INK = '#0f172a';
+const NAVY = '#2f4868';
+const NAVY_SOFT = '#4a648a';
+const INK = '#1e293b';
 const MUTE = '#64748b';
 const FAINT = '#94a3b8';
-const HAIRLINE = '#e8edf3';
+const HAIRLINE = '#edf1f6';
+const PANEL = '#f7f9fc';
 
+// Muted, restrained palette. Accents are desaturated so the document reads
+// calm; status colour appears only on thin accent bars and small badges.
 const TONE: Record<RowTone, { bg: string; fg: string; bd: string; accent: string }> = {
-  fault: { bg: '#fef2f2', fg: '#b91c1c', bd: '#fecaca', accent: '#dc2626' },
-  warn: { bg: '#fffbeb', fg: '#92400e', bd: '#fde68a', accent: '#d97706' },
-  info: { bg: '#eff5ff', fg: '#1d4ed8', bd: '#bfdbfe', accent: '#2563eb' },
-  ok: { bg: '#f0fdf4', fg: '#15803d', bd: '#bbf7d0', accent: '#16a34a' },
-  neutral: { bg: '#f1f5f9', fg: '#334155', bd: '#e2e8f0', accent: '#64748b' },
+  fault: { bg: '#fdf3f3', fg: '#a3443c', bd: '#f0d4d2', accent: '#c0564e' },
+  warn: { bg: '#fdf8ef', fg: '#8a6418', bd: '#efe1c3', accent: '#bd8a35' },
+  info: { bg: '#f1f5fb', fg: '#3a5a86', bd: '#d6e0ef', accent: '#5878a6' },
+  ok: { bg: '#f1f8f2', fg: '#3f7347', bd: '#d2e7d6', accent: '#5a9565' },
+  neutral: { bg: '#f3f5f8', fg: '#51607a', bd: '#e3e8f0', accent: '#8a98ad' },
 };
 
 function Badge({ text, tone }: { text: string; tone: RowTone }) {
@@ -126,36 +129,37 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
           boxSizing: 'border-box',
         }}
       >
-        {/* Masthead band */}
+        {/* Masthead — light, with a thin accent rule */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: NAVY,
-            padding: '16px 36px',
+            background: '#ffffff',
+            padding: '20px 36px 14px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-            <VeroMark size={32} tone="dark" />
-            <div style={{ lineHeight: 1.05 }}>
-              <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 2, color: '#ffffff' }}>
+            <VeroMark size={30} tone="light" />
+            <div style={{ lineHeight: 1.1 }}>
+              <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 1.5, color: NAVY }}>
                 VERO
               </div>
-              <div style={{ fontSize: 9.5, color: '#9fb4d4', letterSpacing: 0.3 }}>
+              <div style={{ fontSize: 9, color: FAINT, letterSpacing: 0.3 }}>
                 מערכת בקרה דיגיטלית
               </div>
             </div>
           </div>
           <div
             style={{
-              fontSize: 10,
+              fontSize: 9.5,
               fontWeight: 700,
-              color: '#9fb4d4',
+              color: '#6b7a93',
               letterSpacing: 1,
-              border: '1px solid #3c5a85',
+              background: PANEL,
+              border: `1px solid ${HAIRLINE}`,
               borderRadius: 6,
-              padding: '4px 10px',
+              padding: '4px 11px',
             }}
           >
             דוח איכות ותפעול
@@ -163,7 +167,7 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
         </div>
 
         {/* Thin accent rule */}
-        <div style={{ height: 3, background: NAVY_SOFT }} />
+        <div style={{ height: 2, background: NAVY }} />
 
         <div style={{ padding: '26px 36px 32px' }}>
           {/* Title block */}
@@ -190,7 +194,7 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
           >
             <MetaField label="תקופה" value={report.range_label} />
             <div style={{ width: 1, background: '#e2e8f0' }} />
-            <MetaField label="הופק בתאריך" value={report.generated_at} />
+            <MetaField label="תאריך הנפקה" value={report.generated_at} />
           </div>
 
           {/* Summary KPI cards */}
@@ -214,25 +218,26 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
                     <div
                       style={{
                         position: 'absolute',
-                        top: 0,
-                        bottom: 0,
+                        top: 10,
+                        bottom: 10,
                         right: 0,
-                        width: 4,
+                        width: 3,
+                        borderRadius: 2,
                         background: c.accent,
                       }}
                     />
                     <div
                       style={{
-                        fontSize: 30,
+                        fontSize: 28,
                         fontWeight: 800,
-                        color: c.fg,
+                        color: INK,
                         lineHeight: 1,
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
                       {s.value}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#475569', marginTop: 6, fontWeight: 500 }}>
+                    <div style={{ fontSize: 11, color: MUTE, marginTop: 6, fontWeight: 500 }}>
                       {s.label}
                     </div>
                   </div>
@@ -274,32 +279,32 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    background: NAVY,
+                    background: PANEL,
+                    borderBottom: `1px solid ${HAIRLINE}`,
                     padding: '9px 14px',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                     <div
                       style={{
-                        width: 6,
-                        height: 6,
+                        width: 3,
+                        height: 15,
                         borderRadius: 2,
                         background: NAVY_SOFT,
-                        boxShadow: '0 0 0 3px rgba(255,255,255,0.12)',
                       }}
                     />
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#ffffff' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: NAVY }}>
                       {g.heading}
                     </div>
                   </div>
                   {g.meta && (
                     <div
                       style={{
-                        fontSize: 10.5,
+                        fontSize: 10,
                         fontWeight: 700,
-                        color: '#cfdcef',
-                        background: 'rgba(255,255,255,0.08)',
-                        border: '1px solid rgba(255,255,255,0.14)',
+                        color: '#6b7a93',
+                        background: '#ffffff',
+                        border: `1px solid ${HAIRLINE}`,
                         borderRadius: 999,
                         padding: '2px 10px',
                       }}
