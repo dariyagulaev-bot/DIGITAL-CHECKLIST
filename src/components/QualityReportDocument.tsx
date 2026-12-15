@@ -201,17 +201,25 @@ export const QualityReportDocument = forwardRef<HTMLDivElement, { report: Qualit
           <div
             style={{
               display: 'flex',
-              gap: 32,
+              gap: 26,
               padding: '12px 16px',
               background: '#f8fafc',
               border: `1px solid ${HAIRLINE}`,
               borderRadius: 10,
               marginBottom: 22,
+              flexWrap: 'wrap',
             }}
           >
-            <MetaField label="תקופה" value={report.range_label} />
-            <div style={{ width: 1, background: '#e2e8f0' }} />
-            <MetaField label="תאריך הנפקה" value={report.generated_at} />
+            {[
+              { label: 'תקופה', value: report.range_label },
+              ...(report.filters_label ? [{ label: 'סינון', value: report.filters_label }] : []),
+              { label: 'תאריך הנפקה', value: report.generated_at },
+            ].map((f, i) => (
+              <div key={i} style={{ display: 'flex', gap: 26, alignItems: 'center' }}>
+                {i > 0 && <div style={{ width: 1, height: 26, background: '#e2e8f0' }} />}
+                <MetaField label={f.label} value={f.value} />
+              </div>
+            ))}
           </div>
 
           {/* Summary KPI cards */}

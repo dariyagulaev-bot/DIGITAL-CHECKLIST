@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/context/ToastContext';
 import { dots, todayStr } from '@/services/dates';
@@ -6,17 +6,24 @@ import { elementToPdf } from '@/exports/pdf';
 import { QualityReportDocument } from '@/components/QualityReportDocument';
 import {
   buildQualityReport,
+  filterCapabilities,
   reportKindLabel,
   reportSystemsOptions,
+  reportRanksOptions,
   REPORT_KINDS,
+  SEVERITY_FILTER_OPTIONS,
+  STATUS_FILTER_OPTIONS,
   type QualityReport,
   type ReportKind,
+  type ReportStatusFilter,
 } from '@/services/qualityReport';
+import type { FaultSeverity } from '@/types';
 
 /**
- * Admin panel: pick a quality CATEGORY (+ optional system / date range) and
- * export a polished PDF. The A4 document is rendered off-screen only during
- * export and captured by the shared elementToPdf().
+ * Admin panel: pick a quality CATEGORY, then narrow it with any combination of
+ * optional filters (system, rank, severity, status, date range). Only the
+ * filters that are meaningful for the chosen category are shown. The A4
+ * document is rendered off-screen during export and captured by elementToPdf().
  */
 export function QualityReportPanel() {
   const { notify } = useToast();
@@ -24,17 +31,44 @@ export function QualityReportPanel() {
 
   const [kind, setKind] = useState<ReportKind>('systems_with_faults');
   const [systemId, setSystemId] = useState('');
+  const [rankId, setRankId] = useState('');
+  const [severity, setSeverity] = useState<FaultSeverity | ''>('');
+  const [status, setStatus] = useState<ReportStatusFilter | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+
   const [systems, setSystems] = useState<{ id: string; name: string }[]>([]);
+  const [ranks, setRanks] = useState<{ id: string; name: string }[]>([]);
   const [exporting, setExporting] = useState(false);
   const [report, setReport] = useState<QualityReport | null>(null);
 
   useEffect(() => {
     reportSystemsOptions().then(setSystems).catch(() => {});
+    reportRanksOptions().then(setRanks).catch(() => {});
   }, []);
 
   const current = REPORT_KINDS.find((r) => r.kind === kind);
+  const cap = useMemo(() => filterCapabilities(kind), [kind]);
+
+  const activeCount =
+    (cap.system && systemId ? 1 : 0) +
+    (cap.rank && rankId ? 1 : 0) +
+    (cap.severity && severity ? 1 : 0) +
+    (cap.status && status ? 1 : 0) +
+    (cap.dates && (from || to) ? 1 : 0);
+
+  function clearFilters() {
+    setSystemId('');
+    setRankId('');
+    setSeverity('');
+    setStatus('');
+    setFrom('');
+    setTo('');
+  }
+
+  const selectCls =
+    'w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400';
+  const labelCls = 'mb-1 block text-xs font-semibold text-ink-600';
 
   async function onExport() {
     if (exporting) return;
@@ -42,6 +76,9 @@ export function QualityReportPanel() {
     try {
       const r = await buildQualityReport(kind, {
         systemId: systemId || undefined,
+        rankId: rankId || undefined,
+        severity: severity || undefined,
+        status: status || undefined,
         from: from || undefined,
         to: to || undefined,
       });
@@ -62,7 +99,7 @@ export function QualityReportPanel() {
         time,
         title: r.title,
       });
-      notify(r.total_rows ? 'הדוח הופק בהצלחה' : 'הדוח הופק — אין נתונים בקטגוריה זו', 'ok');
+      notify(r.total_rows ? 'הדוח הופק בהצלחה' : 'הדוח הופק — אין נתונים בסינון שנבחר', 'ok');
     } catch (e) {
       notify((e as Error).message || 'שגיאה בהפקת הדוח', 'error');
     } finally {
@@ -75,19 +112,17 @@ export function QualityReportPanel() {
     <section>
       <div className="mb-2 flex items-center gap-2">
         <h2 className="text-sm font-bold text-ink-700">הפקת דוח PDF</h2>
-        <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-500">לפי קטגוריה</span>
+        <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-500">
+          סינון חופשי — לפי מערכת, דרג, חומרה, סטטוס ותאריך
+        </span>
       </div>
 
       <div className="rounded-2xl border border-ink-100 bg-white p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {/* Category */}
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-600">קטגוריה</span>
-            <select
-              value={kind}
-              onChange={(e) => setKind(e.target.value as ReportKind)}
-              className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
-            >
+            <span className={labelCls}>קטגוריה</span>
+            <select value={kind} onChange={(e) => setKind(e.target.value as ReportKind)} className={selectCls}>
               {REPORT_KINDS.map((r) => (
                 <option key={r.kind} value={r.kind}>
                   {r.label}
@@ -96,47 +131,102 @@ export function QualityReportPanel() {
             </select>
           </label>
 
-          {/* System filter */}
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-600">מערכת (אופציונלי)</span>
-            <select
-              value={systemId}
-              onChange={(e) => setSystemId(e.target.value)}
-              className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
-            >
-              <option value="">כל המערכות</option>
-              {systems.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* System */}
+          {cap.system && (
+            <label className="block">
+              <span className={labelCls}>מערכת</span>
+              <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={selectCls}>
+                <option value="">כל המערכות</option>
+                {systems.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Rank */}
+          {cap.rank && (
+            <label className="block">
+              <span className={labelCls}>דרג בדיקה</span>
+              <select value={rankId} onChange={(e) => setRankId(e.target.value)} className={selectCls}>
+                <option value="">כל הדרגים</option>
+                {ranks.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Severity */}
+          {cap.severity && (
+            <label className="block">
+              <span className={labelCls}>חומרה</span>
+              <select
+                value={severity}
+                onChange={(e) => setSeverity(e.target.value as FaultSeverity | '')}
+                className={selectCls}
+              >
+                <option value="">כל החומרות</option>
+                {SEVERITY_FILTER_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {/* Status */}
+          {cap.status && (
+            <label className="block">
+              <span className={labelCls}>סטטוס</span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ReportStatusFilter | '')}
+                className={selectCls}
+              >
+                <option value="">כל הסטטוסים</option>
+                {STATUS_FILTER_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {/* Date range */}
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-600">מתאריך (אופציונלי)</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-600">עד תאריך (אופציונלי)</span>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
-            />
-          </label>
+          {cap.dates && (
+            <>
+              <label className="block">
+                <span className={labelCls}>מתאריך</span>
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={selectCls} />
+              </label>
+              <label className="block">
+                <span className={labelCls}>עד תאריך</span>
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={selectCls} />
+              </label>
+            </>
+          )}
         </div>
 
         {current && <p className="mt-3 text-xs text-ink-500">{current.desc}</p>}
 
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="text-xs text-ink-500">
+            {activeCount > 0 ? (
+              <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 text-ink-500 hover:text-ink-700">
+                <Icon name="x" className="h-3.5 w-3.5" />
+                ניקוי סינון ({activeCount})
+              </button>
+            ) : (
+              <span>ללא סינון — הדוח יכלול את כל הנתונים בקטגוריה</span>
+            )}
+          </div>
           <button
             onClick={onExport}
             disabled={exporting}

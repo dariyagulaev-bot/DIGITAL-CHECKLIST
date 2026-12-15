@@ -7,7 +7,7 @@ import { collectMaintenanceOverview } from './maintenanceDashboard';
 import { itemValidityLabel, scheduleStatusLabel } from './maintenance';
 import { isResolvedFault } from '@/exports/labels';
 import { FormStatus, TaskResult, faultSeverityLabel, treatmentTaskStatusLabel } from '@/types';
-import type { CompletedForm, CompletedTask } from '@/types';
+import type { CompletedForm, CompletedTask, FaultSeverity } from '@/types';
 
 /**
  * ----------------------------------------------------------------------------
@@ -40,10 +40,61 @@ export function reportKindLabel(kind: ReportKind): string {
   return REPORT_KINDS.find((r) => r.kind === kind)?.label ?? 'דוח איכות';
 }
 
+export type ReportStatusFilter = 'open' | 'resolved';
+
 export interface ReportFilter {
   systemId?: string;
-  from?: string; // inspection date >= from (YYYY-MM-DD)
-  to?: string; // inspection date <= to
+  rankId?: string;
+  severity?: FaultSeverity; // 'light' | 'medium' | 'severe'
+  status?: ReportStatusFilter; // fault status cut
+  from?: string; // date >= from (YYYY-MM-DD)
+  to?: string; // date <= to
+}
+
+/** Which optional filters are meaningful for a given report category. */
+export function filterCapabilities(kind: ReportKind): {
+  system: boolean;
+  rank: boolean;
+  severity: boolean;
+  status: boolean;
+  dates: boolean;
+} {
+  switch (kind) {
+    case 'systems_with_faults':
+      return { system: true, rank: true, severity: true, status: true, dates: true };
+    case 'severe_open':
+      // severity + status are fixed by the category itself.
+      return { system: true, rank: true, severity: false, status: false, dates: true };
+    case 'overdue_tasks':
+      return { system: true, rank: false, severity: false, status: false, dates: true };
+    case 'overdue_inspections':
+    case 'component_life':
+      return { system: true, rank: false, severity: false, status: false, dates: true };
+    case 'repeat_faults':
+      return { system: true, rank: false, severity: false, status: false, dates: false };
+  }
+}
+
+/** Drop filter fields that don't apply to the chosen category, so the report
+ * and its "active filters" line never claim a cut that wasn't actually made. */
+function effectiveFilter(kind: ReportKind, flt: ReportFilter): ReportFilter {
+  const cap = filterCapabilities(kind);
+  return {
+    systemId: cap.system ? flt.systemId : undefined,
+    rankId: cap.rank ? flt.rankId : undefined,
+    severity: cap.severity ? flt.severity : undefined,
+    status: cap.status ? flt.status : undefined,
+    from: cap.dates ? flt.from : undefined,
+    to: cap.dates ? flt.to : undefined,
+  };
+}
+
+function inDateRange(d: string | null | undefined, flt: ReportFilter): boolean {
+  if (!flt.from && !flt.to) return true;
+  if (!d) return false; // a date filter is set but this row has no date
+  if (flt.from && d < flt.from) return false;
+  if (flt.to && d > flt.to) return false;
+  return true;
 }
 
 export type RowTone = 'neutral' | 'info' | 'warn' | 'fault' | 'ok';
@@ -73,6 +124,7 @@ export interface QualityReport {
   title: string;
   subtitle: string;
   range_label: string;
+  filters_label?: string; // active non-date filters, e.g. "מערכת: מיזוג · חומרה: משביתה"
   generated_at: string;
   summary: ReportSummaryStat[];
   groups: ReportGroup[];
@@ -81,8 +133,8 @@ export interface QualityReport {
 
 function matches(f: CompletedForm, flt: ReportFilter): boolean {
   if (flt.systemId && (f.system_id ?? '') !== flt.systemId) return false;
-  if (flt.from && f.date < flt.from) return false;
-  if (flt.to && f.date > flt.to) return false;
+  if (flt.rankId && (f.rank_id ?? '') !== flt.rankId) return false;
+  if (!inDateRange(f.date, flt)) return false;
   return true;
 }
 
@@ -91,10 +143,28 @@ function sevTone(sev: string | undefined): RowTone {
 }
 
 function rangeLabel(flt: ReportFilter): string {
-  if (flt.from && flt.to) return `${dots(flt.from)} – ${dots(flt.to)}`;
+  if (flt.from && flt.to) {
+    return flt.from === flt.to ? dots(flt.from) : `${dots(flt.from)} – ${dots(flt.to)}`;
+  }
   if (flt.from) return `מ־${dots(flt.from)}`;
   if (flt.to) return `עד ${dots(flt.to)}`;
   return 'כל התקופה';
+}
+
+/** Human-readable summary of the active NON-date filters, for the PDF header. */
+async function filtersLabel(flt: ReportFilter): Promise<string | undefined> {
+  const parts: string[] = [];
+  if (flt.systemId) {
+    const name = (await reportSystemsOptions()).find((s) => s.id === flt.systemId)?.name;
+    parts.push(`מערכת: ${name ?? flt.systemId}`);
+  }
+  if (flt.rankId) {
+    const name = (await reportRanksOptions()).find((r) => r.id === flt.rankId)?.name;
+    parts.push(`דרג: ${name ?? flt.rankId}`);
+  }
+  if (flt.severity) parts.push(`חומרה: ${faultSeverityLabel(flt.severity)}`);
+  if (flt.status) parts.push(`סטטוס: ${flt.status === 'open' ? 'פתוחות' : 'טופלו ואומתו'}`);
+  return parts.length ? parts.join(' · ') : undefined;
 }
 
 /** The approved forms in scope, with their tasks, as a flat list. */
@@ -113,6 +183,10 @@ async function faultTasksInScope(
       if (task.result !== TaskResult.FAULT || task.no_result) continue;
       if (onlySevere && task.fault_severity !== 'severe') continue;
       if (onlyOpen && isResolvedFault(task)) continue;
+      // Composable filters (applied on top of the category's own rules).
+      if (flt.severity && task.fault_severity !== flt.severity) continue;
+      if (flt.status === 'open' && isResolvedFault(task)) continue;
+      if (flt.status === 'resolved' && !isResolvedFault(task)) continue;
       out.push({ form, task });
     }
   }
@@ -156,13 +230,15 @@ function groupFaultsBySystem(
 
 export async function buildQualityReport(
   kind: ReportKind,
-  filter: ReportFilter = {},
+  rawFilter: ReportFilter = {},
   ref: string = todayStr(),
 ): Promise<QualityReport> {
+  const filter = effectiveFilter(kind, rawFilter);
   const base = {
     kind,
     title: reportKindLabel(kind),
     range_label: rangeLabel(filter),
+    filters_label: await filtersLabel(filter),
     generated_at: dots(new Date().toISOString()),
   };
 
@@ -188,7 +264,11 @@ export async function buildQualityReport(
 
   if (kind === 'overdue_tasks') {
     const tasks = (await listTasks()).filter(
-      (t) => t.status !== 'closed' && isOverdue(t, ref) && (!filter.systemId || t.system_id === filter.systemId),
+      (t) =>
+        t.status !== 'closed' &&
+        isOverdue(t, ref) &&
+        (!filter.systemId || t.system_id === filter.systemId) &&
+        inDateRange(t.target_date ?? null, filter),
     );
     const bySystem = new Map<string, { name: string; rows: ReportRow[] }>();
     for (const t of tasks) {
@@ -227,7 +307,10 @@ export async function buildQualityReport(
   if (kind === 'overdue_inspections') {
     const overview = await collectMaintenanceOverview({ ref, systemId: filter.systemId });
     const alerts = overview.alerts.filter(
-      (a) => a.kind === 'inspection' && a.severity === 'overdue',
+      (a) =>
+        a.kind === 'inspection' &&
+        a.severity === 'overdue' &&
+        inDateRange(a.next_due ?? null, filter),
     );
     const bySystem = new Map<string, ReportRow[]>();
     for (const a of alerts) {
@@ -265,7 +348,9 @@ export async function buildQualityReport(
 
   if (kind === 'component_life') {
     const overview = await collectMaintenanceOverview({ ref, systemId: filter.systemId });
-    const alerts = overview.alerts.filter((a) => a.kind === 'item');
+    const alerts = overview.alerts.filter(
+      (a) => a.kind === 'item' && inDateRange(a.due_date ?? null, filter),
+    );
     const order: Record<string, number> = { overdue: 0, due_today: 1, approaching: 2 };
     const bySystem = new Map<string, ReportRow[]>();
     for (const a of alerts) {
@@ -327,3 +412,22 @@ export async function reportSystemsOptions(): Promise<{ id: string; name: string
   for (const f of forms) if (f.system_id) m.set(f.system_id, f.system_name_snapshot);
   return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** List inspection ranks (דרגים) that appear on approved forms (filter dropdown). */
+export async function reportRanksOptions(): Promise<{ id: string; name: string }[]> {
+  const forms = await db.completed_forms.where('status').equals(FormStatus.APPROVED).toArray();
+  const m = new Map<string, string>();
+  for (const f of forms) if (f.rank_id) m.set(f.rank_id, f.rank_name_snapshot);
+  return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const SEVERITY_FILTER_OPTIONS: { value: FaultSeverity; label: string }[] = [
+  { value: 'severe', label: 'חמורה – משביתה' },
+  { value: 'medium', label: 'בינונית' },
+  { value: 'light', label: 'קלה' },
+];
+
+export const STATUS_FILTER_OPTIONS: { value: ReportStatusFilter; label: string }[] = [
+  { value: 'open', label: 'פתוחות' },
+  { value: 'resolved', label: 'טופלו ואומתו' },
+];
