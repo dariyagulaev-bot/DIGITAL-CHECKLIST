@@ -56,7 +56,7 @@ describe('free-text parser', () => {
   it('does not guess unknown foods', () => {
     const r = parseMealText('קובה סלק, כוס אורז', BUILTIN_FOODS);
     expect(r[1].item?.foodId).toBe('b:rice');
-    const unknown = parseMealText('קינמון רול מיוחד', BUILTIN_FOODS);
+    const unknown = parseMealText('קובה עיראקית', BUILTIN_FOODS);
     expect(unknown[0].unknown).toBe(true);
   });
   it('keeps foods that start with ו', () => {

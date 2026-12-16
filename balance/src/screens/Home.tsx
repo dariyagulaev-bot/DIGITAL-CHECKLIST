@@ -12,9 +12,12 @@ import { int, kg, ml, one } from '../lib/format';
 import { Bar, Ring } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { go } from '../router';
+import { TemplatePickerSheet } from '../components/Templates';
+import { useState } from 'react';
 
 export function Home() {
   const now = useClock();
+  const [picker, setPicker] = useState(false);
   const today = dayKey(now);
   const p = useProfile();
   const t = useTargets();
@@ -94,7 +97,10 @@ export function Home() {
             <Metric label="סיבים" value={`${int(tot.fiber)} / ${t.fiber} ג׳`} v={tot.fiber / t.fiber} tone="amber" />
           </div>
         </div>
-        <button className="btn block" style={{ marginTop: 14 }} onClick={() => go('add')}><Icon name="plus" /> מה אכלתי?</button>
+        <div className="grid2" style={{ marginTop: 14 }}>
+          <button className="btn hero-btn" style={{ fontSize: 16 }} onClick={() => go('add')}><Icon name="plus" /> מה אכלתי?</button>
+          <button className="btn hero-btn sage" style={{ fontSize: 16 }} onClick={() => setPicker(true)}><Icon name="pot" /> ארוחה קבועה</button>
+        </div>
       </div>
 
       <div className="grid2">
@@ -130,6 +136,7 @@ export function Home() {
           <Icon name="chev" className="chev" />
         </button>
       )}
+      <TemplatePickerSheet open={picker} onClose={() => setPicker(false)} onCreate={() => { setPicker(false); go('meals/edit'); }} />
     </div>
   );
 }

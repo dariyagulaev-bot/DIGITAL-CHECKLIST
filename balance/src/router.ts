@@ -28,8 +28,9 @@ export function go(path: string, q?: Record<string, string | number | undefined>
   else location.hash = hash;
 }
 
-// Toasts
-type ToastListener = (msg: string) => void;
+// Toasts (optionally with one action, e.g. "ביטול")
+export interface ToastMsg { text: string; action?: { label: string; run: () => void } }
+type ToastListener = (m: ToastMsg) => void;
 const toastSubs = new Set<ToastListener>();
-export const toast = (msg: string) => toastSubs.forEach(f => f(msg));
+export const toast = (text: string, action?: ToastMsg['action']) => toastSubs.forEach(f => f({ text, action }));
 export const onToast = (f: ToastListener) => { toastSubs.add(f); return () => { toastSubs.delete(f); }; };

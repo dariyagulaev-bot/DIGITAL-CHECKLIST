@@ -110,17 +110,30 @@ export interface Meal {
   note?: string;
   /** Free text she typed, kept for reference. */
   text?: string;
+  /** The fixed meal this entry was copied from (for "last eaten"); the items are an independent copy. */
+  templateId?: string;
   createdAt: number;
 }
 
+export type TemplateKind = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+/**
+ * A fixed meal ("הארוחות שלי"): a TEMPLATE. Logging it copies its items into a new Meal,
+ * so later edits to the template never change past diary entries.
+ */
 export interface SavedMeal {
   id: string;
   name: string;
+  kind: TemplateKind;
   items: MealItem[];
   /** >1 means a recipe divided into portions; items are for the whole pot. */
   servings: number;
   favorite: boolean;
+  photoId?: string;
+  /** Set when this is a variant of another meal (e.g. oats with banana / with strawberries). */
+  variantOf?: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface WaterLog {

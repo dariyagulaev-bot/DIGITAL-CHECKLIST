@@ -28,6 +28,11 @@ export class BalanceDB extends Dexie {
       cravings: 'id, date',
       photos: 'id, kind, date'
     });
+    // v2: fixed meals become templates with a type; diary entries remember their template.
+    this.version(2).stores({
+      meals: 'id, date, createdAt, templateId',
+      savedMeals: 'id, name, kind'
+    }).upgrade(tx => tx.table('savedMeals').toCollection().modify((s: SavedMeal) => { if (!s.kind) s.kind = 'lunch'; }));
   }
 }
 

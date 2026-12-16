@@ -8,7 +8,7 @@ import { dayTotals } from './domain/nutrition';
 import { effectiveTargets } from './domain/targets';
 import { dayKey } from './lib/dates';
 import { Icon } from './components/Icon';
-import { go, onToast, useRoute } from './router';
+import { go, onToast, useRoute, type ToastMsg } from './router';
 import { Onboarding } from './screens/Onboarding';
 import { Home } from './screens/Home';
 import { AddMeal } from './screens/AddMeal';
@@ -26,10 +26,12 @@ import { Backup } from './screens/Backup';
 import { Safety } from './screens/Safety';
 import { More } from './screens/More';
 import { Lock } from './screens/Lock';
+import { MealBuilder, MyMeals } from './screens/MyMeals';
 
 const SCREENS: Record<string, () => ReactNode> = {
   '': Home, add: AddMeal, journal: Journal, sweet: Sweet, water: Water, body: Body, activity: Activity,
-  progress: Progress, week: Week, settings: Settings, profile: Profile, foods: Foods, backup: Backup, safety: Safety, more: More
+  progress: Progress, week: Week, settings: Settings, profile: Profile, foods: Foods, backup: Backup, safety: Safety, more: More,
+  meals: MyMeals, 'meals/edit': MealBuilder
 };
 
 export function App() {
@@ -74,7 +76,7 @@ export function App() {
         <ReminderBanner />
         <Screen />
       </main>
-      {route.path !== 'add' && <TabBar path={route.path} />}
+      {route.path !== 'add' && route.path !== 'meals/edit' && <TabBar path={route.path} />}
       <Toaster />
     </>
   );
@@ -102,13 +104,19 @@ function TabBar({ path }: { path: string }) {
 }
 
 function Toaster() {
-  const [msg, setMsg] = useState<string>();
+  const [msg, setMsg] = useState<ToastMsg>();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const off = onToast(m => { setMsg(m); clearTimeout(timer); timer = setTimeout(() => setMsg(undefined), 2600); });
+    const off = onToast(m => { setMsg(m); clearTimeout(timer); timer = setTimeout(() => setMsg(undefined), m.action ? 5000 : 2600); });
     return () => { off(); clearTimeout(timer); };
   }, []);
-  return msg ? <div className="toast" role="status">{msg}</div> : null;
+  if (!msg) return null;
+  return (
+    <div className="toast row" role="status" style={{ justifyContent: 'center' }}>
+      <span className="grow">{msg.text}</span>
+      {msg.action && <button className="btn small" style={{ minHeight: 36 }} onClick={() => { msg.action!.run(); setMsg(undefined); }}>{msg.action.label}</button>}
+    </div>
+  );
 }
 
 /** In-app reminders (and system notifications when allowed). Checked every minute while open. */

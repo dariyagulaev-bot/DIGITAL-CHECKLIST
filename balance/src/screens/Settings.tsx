@@ -73,7 +73,8 @@ export function Settings() {
 
       <div className="card stack" style={{ gap: 0 }}>
         <Link icon="user" label="פרופיל ויעדים" onClick={() => go('profile')} />
-        <Link icon="apple" label="מאכלים, מתכונים וארוחות שמורות" onClick={() => go('foods')} />
+        <Link icon="pot" label="הארוחות שלי" onClick={() => go('meals')} />
+        <Link icon="apple" label="מאגר המאכלים" onClick={() => go('foods')} />
         <Link icon="download" label="גיבוי, שחזור ומחיקה" onClick={() => go('backup')} />
         <Link icon="shield" label="בטיחות ובריאות" onClick={() => go('safety')} />
       </div>

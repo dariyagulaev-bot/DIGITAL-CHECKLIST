@@ -3,12 +3,13 @@ import { Top } from '../components/ui';
 import { go } from '../router';
 
 const ITEMS: [string, string, string][] = [
+  ['meals', 'pot', 'הארוחות שלי'],
   ['water', 'drop', 'מעקב מים'],
   ['sweet', 'candy', 'בא לי מתוק'],
   ['body', 'scale', 'משקל והיקפים'],
   ['activity', 'dumbbell', 'פעילות ואימונים'],
   ['week', 'calendar', 'סיכום שבועי'],
-  ['foods', 'apple', 'מאכלים, מתכונים וארוחות שמורות'],
+  ['foods', 'apple', 'מאגר המאכלים'],
   ['profile', 'user', 'פרופיל ויעדים'],
   ['settings', 'bell', 'הגדרות והתראות'],
   ['backup', 'download', 'גיבוי ושחזור'],

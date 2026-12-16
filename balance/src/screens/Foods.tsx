@@ -1,22 +1,24 @@
 import { useMemo, useState } from 'react';
 import type { Food, FoodCategory, Nutrients } from '../data/types';
 import { repo } from '../data/repo';
-import { useFoods, useSaved } from '../data/hooks';
+import { useFoods } from '../data/hooks';
 import { CATEGORY_LABEL } from '../data/foods';
-import { portionItems, sum } from '../domain/nutrition';
 import { int, one } from '../lib/format';
 import { uid } from '../lib/id';
 import { Icon } from '../components/Icon';
-import { NumField, Seg, Sheet, Toggle, Top } from '../components/ui';
+import { NumField, Sheet, Toggle, Top } from '../components/ui';
 import { go, toast } from '../router';
 
 export function Foods() {
-  const [tab, setTab] = useState<'foods' | 'saved'>('foods');
   return (
     <div className="stack">
-      <Top title="מאכלים ומתכונים" back />
-      <Seg value={tab} onChange={setTab} options={[['foods', 'מאגר המאכלים'], ['saved', 'ארוחות ומתכונים']]} />
-      {tab === 'foods' ? <FoodList /> : <SavedList />}
+      <Top title="מאגר המאכלים" back />
+      <button className="card card-link" onClick={() => go('meals')}>
+        <span className="bubble sage"><Icon name="pot" /></span>
+        <div className="grow"><div>הארוחות שלי</div><div className="faint">ארוחות קבועות, מתכונים וגרסאות</div></div>
+        <Icon name="chev" className="chev" />
+      </button>
+      <FoodList />
     </div>
   );
 }
@@ -86,30 +88,3 @@ function FoodEditor({ food, onClose }: { food?: Food | 'new'; onClose: () => voi
   );
 }
 
-function SavedList() {
-  const saved = useSaved();
-  return (
-    <>
-      <div className="note info small"><Icon name="pot" size={18} />
-        <span>כדי ליצור ארוחה קבועה או מתכון: מרכיבים אותו במסך "מה אכלתי?" (את כל הכמויות של הסיר), ולוחצים על הכוכב. במתכון בוחרים לכמה מנות הוא מתחלק.</span></div>
-      <button className="btn ghost" onClick={() => go('add')}><Icon name="plus" /> הרכבת ארוחה או מתכון</button>
-      <div className="card list">
-        {saved.map(s => {
-          const per = sum(portionItems(s.items, s.servings, 1).map(i => i.n));
-          return (
-            <div key={s.id} className="li">
-              <div className="grow">
-                <div>{s.name} {s.servings > 1 && <span className="tag rose">{s.servings} מנות</span>}</div>
-                <div className="faint ellipsis">{s.items.map(i => i.name).join(', ')}</div>
-                <div className="faint">{int(per.kcal)} קק״ל · {one(per.protein)} ג׳ חלבון {s.servings > 1 ? 'למנה' : ''}</div>
-              </div>
-              <button className="icon-btn flat" aria-label="שינוי שם" onClick={async () => { const n = prompt('שם חדש', s.name); if (n?.trim()) await repo.saveSaved({ ...s, name: n.trim() }); }}><Icon name="edit" size={18} /></button>
-              <button className="icon-btn flat" aria-label="מחיקה" onClick={async () => { if (confirm('למחוק?')) await repo.deleteSaved(s.id); }}><Icon name="trash" size={18} /></button>
-            </div>
-          );
-        })}
-        {!saved.length && <div className="empty">עוד אין ארוחות שמורות</div>}
-      </div>
-    </>
-  );
-}

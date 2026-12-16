@@ -1,7 +1,8 @@
 import { db } from './db';
 import { BUILTIN_FOODS } from './foods';
 import { defaultSettings } from './defaults';
-import type { Checkin, Craving, Food, Meal, Profile, SavedMeal, Settings, WaterLog, Workout } from './types';
+import type { Checkin, Craving, Food, Meal, MealItem, MealType, Profile, SavedMeal, Settings, WaterLog, Workout } from './types';
+import { basePortion, copyItems, defaultMealType } from '../domain/templates';
 import { uid } from '../lib/id';
 import { dayKey, nowTime } from '../lib/dates';
 import { compressImage } from '../lib/image';
@@ -39,9 +40,34 @@ export const repo = {
     await db.meals.delete(id);
   },
 
+  /** Add a fixed meal to the diary as an independent copy. */
+  logTemplate(t: SavedMeal, o: { items?: MealItem[]; date?: string; time?: string; type?: MealType; note?: string } = {}) {
+    const time = o.time ?? nowTime();
+    return this.saveMeal({
+      date: o.date ?? dayKey(), time, type: o.type ?? defaultMealType(t.kind, time),
+      items: copyItems(o.items ?? basePortion(t)), templateId: t.id, note: o.note
+    });
+  },
+
+  /** "אכלתי שוב": copy a past diary entry to a day, now. */
+  eatAgain(m: Meal, date = dayKey()) {
+    const time = nowTime();
+    return this.saveMeal({ date, time, type: m.type, items: copyItems(m.items), templateId: m.templateId, text: m.text });
+  },
+
   // Saved meals & recipes
-  saveSaved: (s: SavedMeal) => db.savedMeals.put(s),
-  deleteSaved: (id: string) => db.savedMeals.delete(id),
+  saveSaved: (s: SavedMeal) => db.savedMeals.put({ ...s, updatedAt: Date.now() }),
+  async deleteSaved(id: string) {
+    const s = await db.savedMeals.get(id);
+    if (s?.photoId) await db.photos.delete(s.photoId);
+    // Variants stay; they just lose the link. Diary entries are copies and are not touched.
+    await db.savedMeals.where('id').anyOf((await db.savedMeals.filter(x => x.variantOf === id).primaryKeys())).modify({ variantOf: undefined });
+    await db.savedMeals.delete(id);
+  },
+  async toggleSavedFavorite(id: string) {
+    const s = await db.savedMeals.get(id);
+    if (s) await db.savedMeals.update(id, { favorite: !s.favorite });
+  },
 
   // Foods
   saveFood: (f: Food) => db.foods.put(f.id.startsWith('b:') ? { ...f, edited: true } : f),

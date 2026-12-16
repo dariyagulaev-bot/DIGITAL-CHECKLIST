@@ -5,11 +5,11 @@ import { MEAL_LABEL, dayTotals, mealTotals } from '../domain/nutrition';
 import { GRADE_LABEL, dayNotes, scoreDay } from '../domain/feedback';
 import { addDays, dayKey, dayLabel } from '../lib/dates';
 import { int, ml, one } from '../lib/format';
-import { uid } from '../lib/id';
 import { Icon } from '../components/Icon';
 import { Bar, Empty, Notes, Top } from '../components/ui';
-import { go, toast, useRoute } from '../router';
-import { NutrientTable } from './AddMeal';
+import { go, useRoute } from '../router';
+import { eatAgain } from '../components/Templates';
+import { NutrientTable } from '../components/FoodBits';
 
 export function Journal() {
   const { q } = useRoute();
@@ -85,10 +85,8 @@ function MealCard({ m, date }: { m: Meal; date: string }) {
       </div>
       <div className="row" style={{ marginTop: 8, gap: 4 }}>
         <button className="btn small text" onClick={() => go('add', { edit: m.id, date })}><Icon name="edit" size={16} /> עריכה</button>
-        <button className="btn small text" onClick={async () => {
-          await repo.saveMeal({ ...m, id: undefined, createdAt: undefined, photoId: undefined, date: dayKey(), items: m.items.map(i => ({ ...i, id: uid() })) });
-          toast('שוכפל להיום');
-        }}><Icon name="copy" size={16} /> שכפול להיום</button>
+        <button className="btn small text" onClick={() => eatAgain(m)}><Icon name="copy" size={16} /> אכלתי שוב</button>
+        {!m.templateId && <button className="btn small text" onClick={() => go('meals/edit', { fromMeal: m.id })}><Icon name="star" size={16} /> לשמור כקבועה</button>}
         <span className="grow" />
         <button className="btn small text" style={{ color: 'var(--ink-3)' }} onClick={async () => { if (confirm('למחוק את הארוחה?')) await repo.deleteMeal(m.id); }}><Icon name="trash" size={16} /></button>
       </div>
