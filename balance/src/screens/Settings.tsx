@@ -6,6 +6,7 @@ import { REMINDER_LABEL, requestNotificationPermission, showSystemNotification }
 import { biometricAvailable, hashPin, registerBiometric } from '../lib/lock';
 import { Icon } from '../components/Icon';
 import { Seg, Sheet, Toggle, Top } from '../components/ui';
+import { PushSettings } from '../components/PushSettings';
 import { go, toast } from '../router';
 
 export function Settings() {
@@ -16,8 +17,6 @@ export function Settings() {
   useEffect(() => { biometricAvailable().then(setBio); }, []);
   const setRem = (k: ReminderKind, p: Partial<{ on: boolean; time: string }>) =>
     repo.patchSettings({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], ...p } } });
-  const ios = /iphone|ipad/i.test(navigator.userAgent);
-  const standalone = matchMedia('(display-mode: standalone)').matches;
 
   async function enableNotifications(on: boolean) {
     if (!on) { await repo.patchSettings({ notifications: false }); return; }
@@ -39,11 +38,10 @@ export function Settings() {
       </div>
 
       <h2 className="section">תזכורות והתראות</h2>
+      <PushSettings s={s} />
       <div className="card stack">
-        <Toggle label="התראות מערכת" hint={perm === 'denied' ? 'ההרשאה חסומה בהגדרות הדפדפן' : 'בנוסף לתזכורות בתוך האפליקציה'} checked={s.notifications && perm === 'granted'} onChange={enableNotifications} />
-        <div className="note info small"><Icon name="info" size={18} />
-          <span>התזכורות נבדקות כשהאפליקציה פתוחה או ברקע. דפדפנים לא מאפשרים לאפליקציית רשת לתזמן התראה כשהיא סגורה לגמרי. בשביל זה צריך שרת Push או גרסת אפליקציה מותקנת (APK).
-            {ios && !standalone && ' ב־iPhone התראות פועלות רק אחרי הוספה למסך הבית (iOS 16.4 ומעלה).'}</span></div>
+        {!s.push?.enabled && <Toggle label="התראות כשהאפליקציה פתוחה ברקע" hint={perm === 'denied' ? 'ההרשאה חסומה בהגדרות הדפדפן' : 'בלי שרת: רק כשהאפליקציה פתוחה או ברקע'} checked={s.notifications && perm === 'granted'} onChange={enableNotifications} />}
+        <div className="faint">תזכורות בתוך האפליקציה מופיעות כבאנר כשהיא פתוחה.</div>
         {(Object.keys(REMINDER_LABEL) as ReminderKind[]).map(k => (
           <div key={k} className="row">
             <div className="grow"><Toggle label={REMINDER_LABEL[k]} checked={s.reminders[k].on} onChange={v => setRem(k, { on: v })} /></div>
@@ -68,7 +66,7 @@ export function Settings() {
             try { await repo.patchSettings({ biometricId: await registerBiometric() }); toast('הזיהוי הביומטרי הופעל'); }
             catch { toast('לא הצלחנו להפעיל זיהוי ביומטרי במכשיר הזה'); }
           }} />}
-        <div className="faint">כל הנתונים והתמונות נשמרים רק במכשיר הזה. שום מידע לא נשלח לשרת.</div>
+        <div className="faint">כל הנתונים והתמונות נשמרים רק במכשיר הזה. אם הפעלת התראות למסך הנעילה, נשלחות לשרת ההתראות רק שעות התזכורות.</div>
       </div>
 
       <div className="card stack" style={{ gap: 0 }}>

@@ -6,6 +6,7 @@ import { basePortion, copyItems, defaultMealType } from '../domain/templates';
 import { uid } from '../lib/id';
 import { dayKey, nowTime } from '../lib/dates';
 import { compressImage } from '../lib/image';
+import { pushDone } from '../lib/pushClient';
 
 /** Data access. Screens call these; only this file and backup.ts write to the DB. */
 export const repo = {
@@ -32,6 +33,7 @@ export const repo = {
   async saveMeal(m: Omit<Meal, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) {
     const meal: Meal = { ...m, id: m.id ?? uid(), createdAt: m.createdAt ?? Date.now() };
     await db.meals.put(meal);
+    void pushDone({ meal: meal.time }, meal.date);
     return meal;
   },
   async deleteMeal(id: string) {
@@ -78,7 +80,10 @@ export const repo = {
   },
 
   // Water
-  addWater: (ml: number, date = dayKey()) => db.water.add({ id: uid(), date, time: nowTime(), ml } as WaterLog),
+  addWater(ml: number, date = dayKey()) {
+    void pushDone({ water: true }, date);
+    return db.water.add({ id: uid(), date, time: nowTime(), ml } as WaterLog);
+  },
   deleteWater: (id: string) => db.water.delete(id),
 
   // Body
@@ -94,8 +99,10 @@ export const repo = {
   },
 
   // Workouts
-  saveWorkout: (w: Omit<Workout, 'id' | 'createdAt'> & { id?: string }) =>
-    db.workouts.put({ ...w, id: w.id ?? uid(), createdAt: Date.now() }),
+  saveWorkout(w: Omit<Workout, 'id' | 'createdAt'> & { id?: string }) {
+    void pushDone({ workout: true }, w.date);
+    return db.workouts.put({ ...w, id: w.id ?? uid(), createdAt: Date.now() });
+  },
   deleteWorkout: (id: string) => db.workouts.delete(id),
 
   // Cravings

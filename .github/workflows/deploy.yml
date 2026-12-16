@@ -16,6 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,9 +27,25 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             balance/package-lock.json
+            push-server/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Push server for lock-screen notifications (Cloudflare Workers). Tested on every push;
+      # deployed from main only when the Cloudflare secrets exist.
+      - run: npm ci && npm test
+        working-directory: push-server
+      - name: Deploy push server
+        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
+        working-directory: push-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "PUSH_URL=$url" >> "$GITHUB_ENV"
       # BALANCE (balance/) is published next to the budget app, at /balance/
       - run: npm ci
         working-directory: balance
@@ -35,6 +53,8 @@ jobs:
         working-directory: balance
       - run: npm run build
         working-directory: balance
+        env:
+          VITE_PUSH_SERVER: ${{ env.PUSH_URL || vars.PUSH_SERVER_URL }}
       - run: cp -r balance/dist dist/balance
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

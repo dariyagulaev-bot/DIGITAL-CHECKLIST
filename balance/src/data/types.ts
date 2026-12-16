@@ -222,4 +222,18 @@ export interface Settings {
   missions: Record<DayKey, { code: string; done?: boolean }>;
   safetyDismissedAt?: number;
   onboarded: boolean;
+  /** Lock-screen notifications through the push server (opt-in). */
+  push?: PushSettings;
+}
+
+export interface PushSettings {
+  enabled: boolean;
+  /** Random secret id of this device at the push server. */
+  id: string;
+  server: string;
+  quote: ReminderSetting;
+  /** Reminder to log each meal, some minutes after her usual meal times. */
+  meals: { on: boolean; after: number };
+  lastSyncAt?: number;
+  error?: string;
 }

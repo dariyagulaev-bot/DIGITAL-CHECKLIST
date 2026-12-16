@@ -37,6 +37,8 @@ export default defineConfig({
     })
   ],
   test: {
-    environment: 'node'
+    environment: 'node',
+    // balance/ and push-server/ are separate packages with their own tests.
+    include: ['src/**/*.test.ts']
   }
 });

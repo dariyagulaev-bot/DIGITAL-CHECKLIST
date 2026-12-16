@@ -1,0 +1,17 @@
+name = "balance-push"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# Contact for push services (required by the VAPID standard). The app's public address.
+VAPID_SUBJECT = "https://dariyagulaev-bot.github.io/DIGITAL-CHECKLIST/balance/"
+ALLOWED_ORIGINS = "https://dariyagulaev-bot.github.io,http://localhost:5173,http://localhost:4173"
+
+[[durable_objects.bindings]]
+name = "SUBSCRIBERS"
+class_name = "Subscriber"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Subscriber"]
