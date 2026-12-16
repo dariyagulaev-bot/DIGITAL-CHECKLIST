@@ -59,6 +59,13 @@ describe('free-text parser', () => {
     const unknown = parseMealText('קובה עיראקית', BUILTIN_FOODS);
     expect(unknown[0].unknown).toBe(true);
   });
+  it('never attaches unknown text to her own custom foods', () => {
+    const gnocchi = { ...BUILTIN_FOODS[0], id: 'c:1', name: 'ניוקי מבושל', aliases: [], custom: true };
+    const foods = [gnocchi, ...BUILTIN_FOODS];
+    expect(parseMealText('20 גרם קובה עיראקית', foods)[0].unknown).toBe(true);
+    expect(parseMealText('ניוקי מבושל', foods)[0].item?.foodId).toBe('c:1');
+    expect(parseMealText('20 גרם איולי כמהין', foods)[0].item).toMatchObject({ foodId: 'b:aioli', grams: 20 });
+  });
   it('keeps foods that start with ו', () => {
     const r = parseMealText('קפה וופל', BUILTIN_FOODS);
     expect(r.map(x => x.item?.foodId)).toEqual(['b:coffee', 'b:wafer']);
