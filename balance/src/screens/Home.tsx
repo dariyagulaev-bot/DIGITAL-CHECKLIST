@@ -122,6 +122,12 @@ export function Home() {
         <button className="btn ghost grow" onClick={() => go('sweet')}><Icon name="candy" size={18} /> בא לי מתוק</button>
       </div>
 
+      <button className="card card-link" onClick={() => go('ideas')}>
+        <span className="bubble sage"><Icon name="sparkle" /></span>
+        <div className="grow"><div>רעיונות לארוחה</div><div className="faint">מה לאכול עכשיו? הצעות ומתכונים, בחינם</div></div>
+        <Icon name="chev" className="chev" />
+      </button>
+
       {mission && MISSIONS[mission.code] && (
         <button className="card sage card-link" onClick={() => go('week')}>
           <span className="bubble sage"><Icon name="target" /></span>

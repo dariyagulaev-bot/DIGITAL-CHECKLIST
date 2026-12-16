@@ -29,11 +29,12 @@ import { Safety } from './screens/Safety';
 import { More } from './screens/More';
 import { Lock } from './screens/Lock';
 import { MealBuilder, MyMeals } from './screens/MyMeals';
+import { Ideas } from './screens/Ideas';
 
 const SCREENS: Record<string, () => ReactNode> = {
   '': Home, add: AddMeal, journal: Journal, sweet: Sweet, water: Water, body: Body, activity: Activity,
   progress: Progress, week: Week, settings: Settings, profile: Profile, foods: Foods, backup: Backup, safety: Safety, more: More,
-  meals: MyMeals, 'meals/edit': MealBuilder
+  meals: MyMeals, 'meals/edit': MealBuilder, ideas: Ideas
 };
 
 export function App() {

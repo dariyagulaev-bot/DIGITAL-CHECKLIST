@@ -15,6 +15,7 @@ import { Notes, NumField, Seg, Sheet, Top } from '../components/ui';
 import { FoodPicker, ItemEditor, ManualItem, NutrientTable, PhotoInput } from '../components/FoodBits';
 import { LogTemplateSheet, TemplateRow, TemplateThumb, eatAgain, perPortion, quickLog, useTemplates } from '../components/Templates';
 import { go, toast, useRoute } from '../router';
+import { takeDraft } from '../lib/draft';
 
 type Mode = 'text' | 'list' | 'yesterday';
 
@@ -43,6 +44,14 @@ export function AddMeal() {
   const [review, setReview] = useState<SavedMeal>();
   const loaded = useRef(false);
   const { list: templates, last } = useTemplates();
+
+  // Opened from "רעיונות לארוחות" with ingredients to review.
+  const qDraft = q.get('draft');
+  useEffect(() => {
+    if (!qDraft) return;
+    const d = takeDraft();
+    if (d) { setItems(d.items); if (d.note) setNote(d.note); }
+  }, [qDraft]);
 
   // Opened from "הארוחות שלי" with a specific fixed meal.
   const qTemplate = q.get('template');
@@ -254,6 +263,11 @@ function QuickStart({ date, templates, last, onReview }: { date: string; templat
         </div>
         <button className="btn ghost small" onClick={() => go('meals/edit')}><Icon name="plus" size={18} /> יצירת ארוחה חדשה</button>
       </div>
+      <button className="card card-link" onClick={() => go('ideas')}>
+        <span className="bubble sage"><Icon name="sparkle" /></span>
+        <div className="grow"><div>רעיונות לארוחה</div><div className="faint">הצעות, מתכונים ורעיונות מהאינטרנט</div></div>
+        <Icon name="chev" className="chev" />
+      </button>
     </div>
   );
 }

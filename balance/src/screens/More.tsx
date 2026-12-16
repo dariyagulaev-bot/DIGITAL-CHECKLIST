@@ -4,6 +4,7 @@ import { go } from '../router';
 
 const ITEMS: [string, string, string][] = [
   ['meals', 'pot', 'הארוחות שלי'],
+  ['ideas', 'sparkle', 'רעיונות לארוחות ומתכונים'],
   ['water', 'drop', 'מעקב מים'],
   ['sweet', 'candy', 'בא לי מתוק'],
   ['body', 'scale', 'משקל והיקפים'],
