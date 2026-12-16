@@ -89,7 +89,7 @@ export function matchFood(text: string, foods: Food[]): Food | undefined {
       if (norm(text) === n) score = 1000 + n.length;
       else if (t.includes(` ${n} `)) score = 100 + n.length * 2;
       else if (t.includes(n) && n.length >= 3) score = n.length;
-      if (f.custom) score += 0.5; // prefer her own foods on ties
+      if (score > 0 && f.custom) score += 0.5; // prefer her own foods on ties, never on a non-match
       if (score > 0 && (!best || score > best.score)) best = { f, score };
     }
   }
