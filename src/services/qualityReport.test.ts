@@ -129,6 +129,32 @@ describe('buildQualityReport (DB-driven)', () => {
     expect(r.filters_label).toBeUndefined(); // severity/date not meaningful here
   });
 
+  it('inspections_done lists approved forms grouped by system', async () => {
+    const r = await buildQualityReport('inspections_done');
+    expect(r.total_rows).toBe(2); // f1 + f2 (f3 is pending, excluded)
+    expect(r.groups).toHaveLength(2);
+  });
+
+  it('inspections_done respects a rank filter', async () => {
+    await db.completed_forms.add(form('f7', 'sysA', 'מערכת A', FormStatus.APPROVED, 'r2'));
+    await db.completed_tasks.add({ id: 't8', completed_form_id: 'f7', result: TaskResult.OK, no_result: false, sort_order: 0 } as unknown as CompletedTask);
+    const r = await buildQualityReport('inspections_done', { rankId: 'r2' });
+    expect(r.total_rows).toBe(1);
+  });
+
+  it('clean_systems lists only fault-free inspections', async () => {
+    await db.completed_forms.add(form('f5', 'sysC', 'מערכת C'));
+    await db.completed_tasks.add({ id: 't6', completed_form_id: 'f5', result: TaskResult.OK, no_result: false, sort_order: 0 } as unknown as CompletedTask);
+    const r = await buildQualityReport('clean_systems');
+    expect(r.total_rows).toBe(1); // only f5 (f1 + f2 have faults)
+    expect(r.groups[0].heading).toBe('מערכת C');
+  });
+
+  it('resolved_faults keeps only resolved faults', async () => {
+    const r = await buildQualityReport('resolved_faults');
+    expect(r.total_rows).toBe(1); // t2 (light, resolved)
+  });
+
   it('every report kind has a label', () => {
     for (const k of REPORT_KINDS) expect(reportKindLabel(k.kind)).toBe(k.label);
   });

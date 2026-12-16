@@ -66,6 +66,18 @@ export function QualityReportPanel() {
     setTo('');
   }
 
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  function setThisYear() {
+    const now = new Date();
+    setFrom(`${now.getFullYear()}-01-01`);
+    setTo(iso(now));
+  }
+  function setThisMonth() {
+    const now = new Date();
+    setFrom(iso(new Date(now.getFullYear(), now.getMonth(), 1)));
+    setTo(iso(now));
+  }
+
   const selectCls =
     'w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400';
   const labelCls = 'mb-1 block text-xs font-semibold text-ink-600';
@@ -213,6 +225,21 @@ export function QualityReportPanel() {
             </>
           )}
         </div>
+
+        {cap.dates && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-ink-600">תקופה מהירה:</span>
+            <button type="button" onClick={setThisYear} className="rounded-full border border-ink-200 px-3 py-1 text-xs font-medium text-ink-600 hover:border-brand-400 hover:text-brand-700">
+              השנה
+            </button>
+            <button type="button" onClick={setThisMonth} className="rounded-full border border-ink-200 px-3 py-1 text-xs font-medium text-ink-600 hover:border-brand-400 hover:text-brand-700">
+              החודש
+            </button>
+            <button type="button" onClick={() => { setFrom(''); setTo(''); }} className="rounded-full border border-ink-200 px-3 py-1 text-xs font-medium text-ink-600 hover:border-brand-400 hover:text-brand-700">
+              כל התקופה
+            </button>
+          </div>
+        )}
 
         {current && <p className="mt-3 text-xs text-ink-500">{current.desc}</p>}
 

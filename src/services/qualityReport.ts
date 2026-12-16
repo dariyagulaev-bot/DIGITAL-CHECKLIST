@@ -22,18 +22,26 @@ import type { CompletedForm, CompletedTask, FaultSeverity } from '@/types';
 export type ReportKind =
   | 'systems_with_faults'
   | 'severe_open'
+  | 'resolved_faults'
+  | 'repeat_faults'
+  | 'inspections_done'
+  | 'clean_systems'
   | 'overdue_tasks'
   | 'overdue_inspections'
-  | 'component_life'
-  | 'repeat_faults';
+  | 'upcoming_inspections'
+  | 'component_life';
 
 export const REPORT_KINDS: { kind: ReportKind; label: string; desc: string }[] = [
   { kind: 'systems_with_faults', label: 'מערכות עם תקלות', desc: 'כל התקלות, מקובצות לפי מערכת, עם פירוט לכל ממצא' },
   { kind: 'severe_open', label: 'תקלות משביתות פתוחות', desc: 'תקלות משביתות שטרם טופלו ואומתו' },
+  { kind: 'resolved_faults', label: 'תקלות שטופלו ואומתו', desc: 'סגירת מעגל — תקלות שטופלו ואומתו בתקופה' },
+  { kind: 'repeat_faults', label: 'תקלות חוזרות', desc: 'מקטעים שחוזרים ונכשלים לפי כלל התקלה החוזרת' },
+  { kind: 'inspections_done', label: 'מערכות שעברו דרג', desc: 'בד״חים שהושלמו בתקופה — מקובצים לפי מערכת ודרג' },
+  { kind: 'clean_systems', label: 'מערכות תקינות (ללא תקלות)', desc: 'בד״חים שהושלמו ללא אף תקלה' },
   { kind: 'overdue_tasks', label: 'משימות טיפול באיחור', desc: 'משימות טיפול שעברו את תאריך היעד' },
   { kind: 'overdue_inspections', label: 'בדיקות באיחור', desc: 'תתי־מערכת שבדיקתן עברה את מועדה' },
+  { kind: 'upcoming_inspections', label: 'בדיקות מתקרבות למועד', desc: 'בדיקות שמועדן מתקרב (טרם עברו את הזמן)' },
   { kind: 'component_life', label: 'רכיבים בחריגת/סוף חיים', desc: 'רכיבים בחריגה או מתקרבים לסוף חייהם' },
-  { kind: 'repeat_faults', label: 'תקלות חוזרות', desc: 'מקטעים שחוזרים ונכשלים לפי כלל התקלה החוזרת' },
 ];
 
 export function reportKindLabel(kind: ReportKind): string {
@@ -62,12 +70,19 @@ export function filterCapabilities(kind: ReportKind): {
   switch (kind) {
     case 'systems_with_faults':
       return { system: true, rank: true, severity: true, status: true, dates: true };
+    case 'resolved_faults':
+      // status is fixed (resolved); severity is still a useful cut.
+      return { system: true, rank: true, severity: true, status: false, dates: true };
     case 'severe_open':
       // severity + status are fixed by the category itself.
       return { system: true, rank: true, severity: false, status: false, dates: true };
+    case 'inspections_done':
+    case 'clean_systems':
+      // inspection (בד״ח) based — filter by system, rank and date.
+      return { system: true, rank: true, severity: false, status: false, dates: true };
     case 'overdue_tasks':
-      return { system: true, rank: false, severity: false, status: false, dates: true };
     case 'overdue_inspections':
+    case 'upcoming_inspections':
     case 'component_life':
       return { system: true, rank: false, severity: false, status: false, dates: true };
     case 'repeat_faults':
@@ -262,6 +277,116 @@ export async function buildQualityReport(
       ],
       groups,
       total_rows: rows.length,
+    };
+  }
+
+  if (kind === 'resolved_faults') {
+    const rows = (await faultTasksInScope(filter, false, false)).filter((r) =>
+      isResolvedFault(r.task),
+    );
+    const groups = groupFaultsBySystem(rows);
+    return {
+      ...base,
+      subtitle: 'תקלות שטופלו ואומתו בתקופה, מקובצות לפי מערכת',
+      summary: [
+        { label: 'תקלות שנסגרו', value: rows.length, tone: rows.length ? 'ok' : 'neutral' },
+        { label: 'מערכות', value: groups.length, tone: 'info' },
+      ],
+      groups,
+      total_rows: rows.length,
+    };
+  }
+
+  if (kind === 'inspections_done' || kind === 'clean_systems') {
+    const onlyClean = kind === 'clean_systems';
+    const forms = (await listAllForms()).filter(
+      (f) => f.status === FormStatus.APPROVED && matches(f, filter),
+    );
+    const bySystem = new Map<string, { name: string; rows: ReportRow[] }>();
+    let total = 0;
+    let clean = 0;
+    for (const form of forms) {
+      const tasks = await getFormTasks(form.id);
+      const faults = tasks.filter((t) => t.result === TaskResult.FAULT && !t.no_result).length;
+      const isClean = faults === 0;
+      if (onlyClean && !isClean) continue;
+      total += 1;
+      if (isClean) clean += 1;
+      const key = form.system_id ?? '—';
+      const g = bySystem.get(key) ?? { name: form.system_name_snapshot || 'ללא מערכת', rows: [] };
+      g.rows.push({
+        primary: `דרג ${form.rank_name_snapshot || '—'}${form.number ? ` · בד״ח ${form.number}` : ''}`,
+        secondary: form.unit_name_snapshot || undefined,
+        date: dots(form.date),
+        badges: [
+          isClean
+            ? { text: 'ללא תקלות', tone: 'ok' }
+            : { text: `${faults} תקלות`, tone: 'fault' },
+        ],
+      });
+      bySystem.set(key, g);
+    }
+    const groups = [...bySystem.values()]
+      .sort((a, b) => b.rows.length - a.rows.length)
+      .map((g) => ({ heading: g.name, meta: `${g.rows.length} בד״חים`, rows: g.rows }));
+    return {
+      ...base,
+      subtitle: onlyClean
+        ? 'בד״חים שהושלמו ללא אף תקלה, מקובצים לפי מערכת'
+        : 'בד״חים שהושלמו בתקופה, מקובצים לפי מערכת ודרג',
+      summary: onlyClean
+        ? [
+            { label: 'בד״חים תקינים', value: total, tone: total ? 'ok' : 'neutral' },
+            { label: 'מערכות', value: groups.length, tone: 'info' },
+          ]
+        : [
+            { label: 'בד״חים שהושלמו', value: total, tone: 'neutral' },
+            { label: 'מערכות', value: groups.length, tone: 'info' },
+            { label: 'ללא תקלות', value: clean, tone: clean ? 'ok' : 'neutral' },
+          ],
+      groups,
+      total_rows: total,
+    };
+  }
+
+  if (kind === 'upcoming_inspections') {
+    const overview = await collectMaintenanceOverview({ ref, systemId: filter.systemId });
+    const alerts = overview.alerts.filter(
+      (a) =>
+        a.kind === 'inspection' &&
+        a.severity !== 'overdue' &&
+        inDateRange(a.next_due ?? null, filter),
+    );
+    const bySystem = new Map<string, ReportRow[]>();
+    for (const a of alerts) {
+      if (a.kind !== 'inspection') continue;
+      const rows = bySystem.get(a.system_name) ?? [];
+      const soon = a.days_remaining != null && a.days_remaining >= 0;
+      rows.push({
+        primary: a.subsystem.name,
+        secondary: a.unit_name ? `יחידה: ${a.unit_name}` : undefined,
+        date: a.next_due ? `מועד: ${dots(a.next_due)}` : undefined,
+        badges: [
+          { text: scheduleStatusLabel(a.status), tone: a.severity === 'due_today' ? 'warn' : 'info' },
+          ...(soon ? [{ text: `בעוד ${a.days_remaining} ימים`, tone: 'neutral' as RowTone }] : []),
+        ],
+      });
+      bySystem.set(a.system_name, rows);
+    }
+    const groups = [...bySystem.entries()].map(([name, rows]) => ({
+      heading: name,
+      meta: `${rows.length} תתי־מערכת`,
+      rows,
+    }));
+    return {
+      ...base,
+      subtitle: 'בדיקות שמועדן מתקרב וטרם עבר',
+      summary: [
+        { label: 'בדיקות מתקרבות', value: alerts.length, tone: alerts.length ? 'warn' : 'ok' },
+        { label: 'מערכות', value: groups.length, tone: 'info' },
+      ],
+      groups,
+      total_rows: alerts.length,
     };
   }
 
