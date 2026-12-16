@@ -37,7 +37,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        navigateFallback: 'index.html'
+        navigateFallback: 'index.html',
+        // Lock-screen notifications: push + notification click handlers.
+        importScripts: ['push-sw.js']
       }
     })
   ],

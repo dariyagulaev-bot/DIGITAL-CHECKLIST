@@ -8,6 +8,8 @@ import { dayTotals } from './domain/nutrition';
 import { effectiveTargets } from './domain/targets';
 import { dayKey } from './lib/dates';
 import { Icon } from './components/Icon';
+import { syncPush } from './lib/pushClient';
+import { buildPushConfig } from './domain/push';
 import { go, onToast, useRoute, type ToastMsg } from './router';
 import { Onboarding } from './screens/Onboarding';
 import { Home } from './screens/Home';
@@ -53,6 +55,22 @@ export function App() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [settings?.theme]);
+
+  // Keep the push server's reminder times in step with settings and meal times (debounced).
+  const pushKey = settings?.push?.enabled && profile
+    ? JSON.stringify(buildPushConfig(settings, profile, Intl.DateTimeFormat().resolvedOptions().timeZone)) : '';
+  useEffect(() => {
+    if (!pushKey) return;
+    const t = setTimeout(() => { void syncPush(); }, 1500);
+    return () => clearTimeout(t);
+  }, [pushKey]);
+
+  // A tapped notification may ask an already-open window to navigate.
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'open' && typeof e.data.url === 'string') location.href = e.data.url; };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
 
   // Lock again when the app goes to the background for a while.
   useEffect(() => {
@@ -139,7 +157,8 @@ function ReminderBanner() {
       if (!fired) return;
       await repo.patchSettings({ lastFired: { ...s.lastFired, [fired.kind]: now.getTime() } });
       setShown(fired);
-      if (s.notifications && document.visibilityState === 'hidden') showSystemNotification(fired.text);
+      // With lock-screen push on, the server sends these; avoid duplicates.
+      if (s.notifications && !s.push?.enabled && document.visibilityState === 'hidden') showSystemNotification(fired.text);
     })();
   }, [now.getTime()]); // eslint-disable-line
   if (!shown) return null;
