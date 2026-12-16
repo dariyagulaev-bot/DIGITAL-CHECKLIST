@@ -29,7 +29,10 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // BALANCE lives in /balance/ with its own service worker.
+        globIgnores: ['balance/**'],
+        navigateFallbackDenylist: [/\/balance\//]
       }
     })
   ],
