@@ -107,6 +107,7 @@ h2.section { font-family: var(--font-display); font-weight: 500; font-size: 19px
 .bubble.amber { background: var(--amber-soft); color: var(--amber); }
 
 /* Buttons */
+a.btn { text-decoration: none; }
 .btn { min-height: 52px; padding: 12px 20px; border-radius: 16px; border: 0; font-weight: 500; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--rose); color: var(--on-rose); transition: transform .08s, opacity .2s; }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .45; }
