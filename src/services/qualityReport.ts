@@ -217,7 +217,10 @@ function groupFaultsBySystem(
           .join(' · ') + (form.number ? ` · בד״ח ${form.number}` : ''),
       date: dots(form.date),
       badges: [
-        { text: faultSeverityLabel(task.fault_severity), tone: sevTone(task.fault_severity) },
+        // Only show a severity chip when a real severity was set — never "—".
+        ...(task.fault_severity
+          ? [{ text: faultSeverityLabel(task.fault_severity), tone: sevTone(task.fault_severity) }]
+          : []),
         faultStatusBadge(task),
       ],
     });

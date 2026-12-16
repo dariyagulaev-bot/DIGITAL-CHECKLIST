@@ -107,9 +107,11 @@ function Row({ row, index }: { row: ReportRow; index: number }) {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-          {(row.badges ?? []).map((b, i) => (
-            <Badge key={i} text={b.text} tone={b.tone} />
-          ))}
+          {(row.badges ?? [])
+            .filter((b) => b.text && b.text.trim() !== '' && b.text.trim() !== '—')
+            .map((b, i) => (
+              <Badge key={i} text={b.text} tone={b.tone} />
+            ))}
         </div>
         {row.date && (
           <div style={{ fontSize: 10.5, color: FAINT, fontVariantNumeric: 'tabular-nums' }}>
