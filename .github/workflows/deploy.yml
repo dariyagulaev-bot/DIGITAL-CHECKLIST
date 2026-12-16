@@ -22,9 +22,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            balance/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # BALANCE (balance/) is published next to the budget app, at /balance/
+      - run: npm ci
+        working-directory: balance
+      - run: npm test
+        working-directory: balance
+      - run: npm run build
+        working-directory: balance
+      - run: cp -r balance/dist dist/balance
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
