@@ -30,9 +30,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // BALANCE lives in /balance/ with its own service worker.
-        globIgnores: ['balance/**'],
-        navigateFallbackDenylist: [/\/balance\//]
+        // BALANCE (/balance/) and Nadnadav (/nadnadav/) have their own service workers.
+        globIgnores: ['balance/**', 'nadnadav/**'],
+        navigateFallbackDenylist: [/\/balance\//, /\/nadnadav\//]
       }
     })
   ],

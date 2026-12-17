@@ -1,0 +1,17 @@
+name = "nadnadav"
+main = "server/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# Contact for push services (required by the VAPID standard): the app's public address.
+VAPID_SUBJECT = "https://dariyagulaev-bot.github.io/DIGITAL-CHECKLIST/nadnadav/"
+ALLOWED_ORIGINS = "https://dariyagulaev-bot.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,http://127.0.0.1:4173"
+
+[[durable_objects.bindings]]
+name = "HOUSEHOLDS"
+class_name = "HouseholdDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["HouseholdDO"]
