@@ -9,7 +9,7 @@ import '@fontsource/frank-ruhl-libre/latin-500.css';
 import './styles.css';
 import { App } from './App';
 import { repo } from './data/repo';
-import { registerSW } from 'virtual:pwa-register';
+import { startUpdates } from './lib/updates';
 
 async function start() {
   // Ask the browser not to evict the data under storage pressure.
@@ -28,4 +28,4 @@ start().catch(err => {
     '<p style="padding:24px;font-family:sans-serif" dir="rtl">לא ניתן לפתוח את מאגר הנתונים במכשיר. ייתכן שהדפדפן במצב גלישה פרטית. נסי לפתוח שוב בחלון רגיל.</p>';
 });
 
-registerSW({ immediate: true });
+startUpdates();

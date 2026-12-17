@@ -2,7 +2,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Shown in the app ("עוד") so it is easy to tell which version a phone runs.
+const sha = (process.env.GITHUB_SHA ?? '').slice(0, 7);
+const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(`${stamp}${sha ? ' · ' + sha : ''}`) },
   // Relative base: the build works from any sub-path (GitHub Pages, /balance/, a local server).
   base: './',
   plugins: [
