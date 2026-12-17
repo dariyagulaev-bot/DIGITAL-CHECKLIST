@@ -28,6 +28,7 @@ jobs:
             package-lock.json
             balance/package-lock.json
             push-server/package-lock.json
+            nadnadav/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -56,6 +57,26 @@ jobs:
         env:
           VITE_PUSH_SERVER: ${{ env.PUSH_URL || vars.PUSH_SERVER_URL }}
       - run: cp -r balance/dist dist/balance
+      # Nadnadav (nadnadav/): household app + its sync/notification server (Cloudflare Workers),
+      # published at /nadnadav/. The server deploys from main when the Cloudflare secrets exist.
+      - run: npm ci && npm test
+        working-directory: nadnadav
+      - name: Deploy Nadnadav server
+        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
+        working-directory: nadnadav
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "NADNADAV_URL=$url" >> "$GITHUB_ENV"
+      - run: npm run build
+        working-directory: nadnadav
+        env:
+          VITE_NADNADAV_SERVER: ${{ env.NADNADAV_URL || vars.NADNADAV_SERVER_URL }}
+      - run: cp -r nadnadav/dist dist/nadnadav
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
