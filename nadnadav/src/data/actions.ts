@@ -4,7 +4,8 @@ import { afterDone, firstDue, makeCompletion } from '../../shared/tasks';
 import { emojiFor, guessCategory, normName } from '../../shared/catalog';
 import { localNow } from '../../shared/dates';
 import { nudgeText } from '../../shared/notify';
-import type { Activity, Member, MemberId, NudgeKind, Product, ShopItem, ShopTrip, Task, HomeRequest, Expense } from '../../shared/types';
+import type { Activity, Member, MemberId, Nudge, NudgeKind, Product, ShopItem, ShopTrip, Task, HomeRequest, Expense } from '../../shared/types';
+import { quickReplyText, replyPatch } from '../../shared/nudges';
 import { toast } from '../router';
 
 /** Everyday actions. Each one is a single atomic change set (with an activity line) and can be undone. */
@@ -190,27 +191,68 @@ export async function approveDone(id: string, approve: boolean) {
 
 // ---------------- Nudges & requests ----------------
 
-export async function sendNudge(n: { to: MemberId; kind: NudgeKind; text?: string; taskId?: string; productId?: string }): Promise<boolean> {
+export interface NudgeDraft {
+  to: MemberId;
+  kind: NudgeKind;
+  title?: string;
+  text?: string;
+  taskId?: string;
+  productId?: string;
+  sendAt?: number; // scheduled
+  repeat?: { everyMin: number; max: number };
+  phraseId?: string;
+  category?: string;
+}
+
+/** Creates a nudge. The server pushes it (now / at sendAt / repeatedly), respecting the receiver's settings. */
+export async function sendNudge(n: NudgeDraft): Promise<boolean> {
   const all = await readKind('nudge');
   const h = (await readKind('household'))[0];
-  const lastHour = all.filter(x => x.from === me() && Date.now() - x.at < 3600000).length;
+  const lastHour = all.filter(x => x.from === me() && Date.now() - x.at < 3600000 && x.status !== 'canceled').length;
   if (lastHour >= (h?.nudgeLimitPerHour ?? 3)) { toast('מספיק נדנודים לשעה הקרובה 😅 נסו שוב אחר כך'); return false; }
   const members = await readKind('member');
   const to = members.find(m => m.id === n.to), from = members.find(m => m.id === me());
   const overrides = await readKind('phrase');
   let text = n.text?.trim() || (to && from ? nudgeText(n.kind, to, from, overrides) : '');
-  if (n.taskId) { const t = await readOne('task', n.taskId); if (t && !n.text) text = `${text} (${t.emoji ?? ''} ${t.title})`.replace('( ', '('); }
-  if (n.productId) { const p = await readOne('product', n.productId); if (p && !n.text) text = `${text} (${p.emoji ?? ''} ${p.name})`.replace('( ', '('); }
+  if (!n.text) {
+    if (n.taskId) { const t = await readOne('task', n.taskId); if (t) text = `${text} (${t.emoji ?? ''} ${t.title})`.replace('( ', '('); }
+    if (n.productId) { const p = await readOne('product', n.productId); if (p) text = `${text} (${p.emoji ?? ''} ${p.name})`.replace('( ', '('); }
+  }
   const id = newId('n');
+  const scheduled = !!n.sendAt && n.sendAt > Date.now() + 30000;
+  const data: Partial<Nudge> = {
+    from: me(), to: n.to, kind: n.kind, title: n.title?.trim() || undefined, text, taskId: n.taskId, productId: n.productId, at: Date.now(),
+    status: scheduled ? 'scheduled' : 'pending', sendAt: scheduled ? n.sendAt : undefined, repeat: n.repeat, phraseId: n.phraseId, category: n.category, sentCount: 0
+  };
   await run([
-    { kind: 'nudge', id, type: 'create', data: { from: me(), to: n.to, kind: n.kind, text, taskId: n.taskId, productId: n.productId, at: Date.now() } },
-    activity(`${gv(from, 'נדנדה', 'נדנד')} ל${to?.name ?? ''} 👉`, 'nudge', { kind: 'nudge', id })
-  ], `הנדנוד נשלח ל${to?.name ?? ''}`);
+    { kind: 'nudge', id, type: 'create', data: data as Record<string, unknown> },
+    activity(scheduled ? `${gv(from, 'תזמנה', 'תזמן')} נדנוד ל${to?.name ?? ''} ⏰` : `${gv(from, 'נדנדה', 'נדנד')} ל${to?.name ?? ''} 👉`, 'nudge', { kind: 'nudge', id })
+  ], scheduled ? `הנדנוד תוזמן ל${new Date(n.sendAt!).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : `🚀 הנדנוד שוגר ל${to?.name ?? ''}`);
   return true;
 }
 
-export const replyNudge = (id: string, reply: string, plannedAt?: number) =>
-  run([{ kind: 'nudge', id, type: 'patch', data: { reply, plannedAt, repliedAt: Date.now() } }], 'התשובה נשלחה');
+/** Quick (or free) reply from the receiver. "כבר ביצעתי" also completes the linked task. */
+export async function replyNudge(n: Nudge, key: string, text?: string, plannedAt?: number) {
+  const members = await readKind('member');
+  const replier = members.find(m => m.id === n.to), sender = members.find(m => m.id === n.from);
+  if (!replier || !sender) return;
+  const body = text?.trim() || quickReplyText(key, replier, sender);
+  if (key === 'done' && n.taskId) {
+    const t = await readOne('task', n.taskId);
+    if (t && !t.archived) await completeTask(t);
+  }
+  const p = replyPatch(n, key, body, Date.now());
+  if (plannedAt) p.plannedAt = plannedAt;
+  await run([{ kind: 'nudge', id: n.id, type: 'patch', data: p as Record<string, unknown> }], 'התשובה נשלחה');
+}
+
+export const cancelNudge = (n: Nudge) => run([{ kind: 'nudge', id: n.id, type: 'patch', data: { status: 'canceled', nextAt: undefined } }], 'הנדנוד בוטל');
+
+/** The receiver saw nudges in the app. */
+export async function markNudgesOpened(ids: string[]) {
+  if (!ids.length) return;
+  await mutate(ids.map(id => ({ kind: 'nudge' as const, id, type: 'patch' as const, data: { openedAt: Date.now(), openedVia: 'app' } })));
+}
 
 export async function sendRequest(to: MemberId, text: string) {
   const id = newId('r');

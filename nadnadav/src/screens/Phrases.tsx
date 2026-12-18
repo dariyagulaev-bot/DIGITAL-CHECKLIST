@@ -6,34 +6,45 @@ import { newId, put, useKind } from '../data/store';
 import { BANK, LEVEL_LABELS, SCENARIO_LABELS } from '../../shared/phrasebank';
 import { render } from '../../shared/tease';
 import type { NagLevel, PhraseOverride } from '../../shared/types';
+import { NUDGE_CATS, nudgeCat } from '../../shared/nudgebank';
+import type { Route } from '../router';
+
+const isNb = (s: string) => s.startsWith('nb_');
+const bankOf = (s: string) => (isNb(s) ? nudgeCat(s.slice(3)).lines : BANK[s] ?? []);
+const LABELS: Record<string, string> = { ...Object.fromEntries(NUDGE_CATS.map(c => [`nb_${c.id}`, `${c.emoji} ${c.name}`])), ...SCENARIO_LABELS };
 import { toast } from '../router';
 
-export function Phrases() {
+export function Phrases({ route }: { route: Route }) {
   const { members } = useHome();
   const overrides = useKind('phrase');
-  const [scenario, setScenario] = useState('lead1');
+  const [scenario, setScenario] = useState(route.q.get('cat') ?? 'nb_clean');
   const [edit, setEdit] = useState<{ id?: string; text: string; level: NagLevel } | null>(null);
   const [showOff, setShowOff] = useState(false);
   const ov = new Map(overrides.map(o => [o.id, o]));
   const L = members[0], G = members[1] ?? members[0];
   const sample = (t: string) => render(t, {
-    vars: { L: L.name, G: G.name, H: G.name, name: G.name, partner: L.name, lp: 72, gp: 28, lc: 13, gc: 5, weeks: 3, gprev: 18, task: '״ניקוי חלונות״', taskb: 'ניקוי חלונות', days: 7, total: 18, before: 20, now: 52 },
-    genders: { to: G.gender, L: L.gender, G: G.gender, H: G.gender, P: L.gender }
+    vars: { L: L.name, G: G.name, H: G.name, name: G.name, partner: L.name, me: L.name, sender: L.name, lp: 72, gp: 28, lc: 13, gc: 5, pct: 28, opct: 72, c: 5, oc: 13, gap: 44, mpct: 35, mopct: 65, mc: 21, moc: 39, open: 4, daysLeft: 3, item: 'ביצים', weeks: 3, gprev: 18, task: '״ניקוי חלונות״', taskb: 'ניקוי חלונות', days: 7, total: 18, before: 20, now: 52 },
+    genders: { to: G.gender, L: L.gender, G: G.gender, H: G.gender, P: L.gender, S: L.gender }
   });
-  const builtIn = (BANK[scenario] ?? []).map((p, i) => ({ id: `${scenario}.${i}`, t: ov.get(`${scenario}.${i}`)?.text ?? p.t, l: (ov.get(`${scenario}.${i}`)?.level ?? p.l) as NagLevel, custom: false, o: ov.get(`${scenario}.${i}`) }));
+  const builtIn = bankOf(scenario).map((p, i) => ({ id: `${scenario}.${i}`, t: ov.get(`${scenario}.${i}`)?.text ?? p.t, l: (ov.get(`${scenario}.${i}`)?.level ?? p.l) as NagLevel, custom: false, o: ov.get(`${scenario}.${i}`) }));
   const custom = overrides.filter(o => o.custom && o.scenario === scenario && !o.deleted).map(o => ({ id: o.id, t: o.text ?? '', l: (o.level ?? 3) as NagLevel, custom: true, o }));
   const all = [...custom, ...builtIn].filter(p => showOff || !(p.o?.disabled || p.o?.deleted));
   const upd = (id: string, data: Partial<PhraseOverride>) => put('phrase', id, { ...(ov.get(id) ?? {}), ...data, id });
 
   return (
     <div className="stack">
-      <Top title="משפטי נדנוד" sub={`${Object.values(BANK).reduce((x, l) => x + l.length, 0)} משפטים מובנים · ${overrides.filter(o => o.custom && !o.deleted).length} שלכם`} back="#/more">
+      <Top title="משפטי נדנוד" sub={`${Object.values(BANK).reduce((x, l) => x + l.length, 0) + NUDGE_CATS.reduce((x, c) => x + c.lines.length, 0)} משפטים מובנים · ${overrides.filter(o => o.custom && !o.deleted).length} שלכם`} back="#/more">
         <button className="icon-btn" onClick={() => setEdit({ text: '', level: 3 })} aria-label="משפט חדש"><Icon name="plus" size={20} /></button>
       </Top>
       <select className="select" value={scenario} onChange={e => setScenario(e.target.value)}>
-        {Object.entries(SCENARIO_LABELS).map(([k, v]) => <option key={k} value={k}>{v} ({(BANK[k]?.length ?? 0) + overrides.filter(o => o.custom && o.scenario === k && !o.deleted).length})</option>)}
+        <optgroup label="בנק ״שגר נדנוד״">
+          {NUDGE_CATS.map(c => `nb_${c.id}`).map(k => <option key={k} value={k}>{LABELS[k]} ({bankOf(k).length + overrides.filter(o => o.custom && o.scenario === k && !o.deleted).length})</option>)}
+        </optgroup>
+        <optgroup label="התראות אוטומטיות וסיכומים">
+          {Object.entries(SCENARIO_LABELS).map(([k, v]) => <option key={k} value={k}>{v} ({bankOf(k).length + overrides.filter(o => o.custom && o.scenario === k && !o.deleted).length})</option>)}
+        </optgroup>
       </select>
-      <div className="row between"><span className="small muted">תצוגה עם השמות שלכם. {'{G}'} = מי מאחור, {'{L}'} = מי מוביל/ה.</span><button className="btn xs ghost" onClick={() => setShowOff(!showOff)}>{showOff ? 'הסתרת מושבתים' : 'הצגת מושבתים'}</button></div>
+      <div className="row between"><span className="small muted">{isNb(scenario) ? 'תצוגה עם השמות ונתונים לדוגמה. בשליחה נכנסים הנתונים האמיתיים.' : <>תצוגה עם השמות שלכם. {'{G}'} = מי מאחור, {'{L}'} = מי מוביל/ה.</>}</span><button className="btn xs ghost" onClick={() => setShowOff(!showOff)}>{showOff ? 'הסתרת מושבתים' : 'הצגת מושבתים'}</button></div>
       <div className="card pad0 list">
         {all.map(p => {
           const off = p.o?.disabled || p.o?.deleted;
@@ -52,8 +63,8 @@ export function Phrases() {
       <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'עריכת משפט' : 'משפט חדש'}>
         {edit && (
           <div className="stack">
-            <Field label="תרחיש"><select className="select" value={scenario} disabled={!!edit.id} onChange={e => setScenario(e.target.value)}>{Object.entries(SCENARIO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="המשפט" hint="אפשר להשתמש ב: {G} מי מאחור, {L} מי מוביל/ה, {name} מי שמקבל, {partner} בן/בת הזוג, {lp} {gp} אחוזים, {lc} {gc} מספר מטלות, {weeks} שבועות ברצף, {task} המטלה, {days} ימי איחור. לשון: [נקבה|זכר]">
+            <Field label="תרחיש"><select className="select" value={scenario} disabled={!!edit.id} onChange={e => setScenario(e.target.value)}>{Object.entries(LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="המשפט" hint={isNb(scenario) ? 'משתנים: {name} מי שמקבל, {me} מי ששולח, {task} המטלה, {days} ימי איחור, {item} המוצר, {pct} {opct} אחוזי השבוע שלו/שלך, {weeks} שבועות ברצף שאת/ה מוביל/ה, {open} מטלות פתוחות. לשון המקבל: [נקבה|זכר], לשון השולח: [S:נקבה|זכר]' : 'אפשר להשתמש ב: {G} מי מאחור, {L} מי מוביל/ה, {name} מי שמקבל, {partner} בן/בת הזוג, {lp} {gp} אחוזים, {lc} {gc} מספר מטלות, {weeks} שבועות ברצף, {task} המטלה, {days} ימי איחור. לשון: [נקבה|זכר]'}>
               <textarea className="input" value={edit.text} onChange={e => setEdit({ ...edit, text: e.target.value })} />
             </Field>
             {edit.text && <div className="quip" style={{ marginTop: 0 }}><span className="q">״</span><span>{sample(edit.text)}</span></div>}

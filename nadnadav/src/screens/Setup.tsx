@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mark } from '../components/Icon';
+import { Logo } from '../components/Logo';
 import { Field } from '../components/ui';
 import { DEFAULT_SERVER, randomToken, setSession, sha256 } from '../data/session';
 import { mutate, type Change } from '../data/store';
@@ -32,8 +32,8 @@ export function Welcome() {
   if (step === 'create') return <Create onBack={() => setStep('hello')} />;
   return (
     <div className="setup reveal">
-      <div className="brand">
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}><Mark size={64} /></div>
+      <div className="brand-hero">
+        <Logo size={150} eager />
         <div className="word">נדנדב</div>
         <div className="slogan">בית אחד. שני אנשים. אחריות משותפת.</div>
       </div>
@@ -83,7 +83,7 @@ function Create({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="setup">
-      <div className="brand"><div className="word" style={{ fontSize: 40 }}>משק בית חדש</div></div>
+      <div className="brand-hero"><Logo size={88} eager /><div className="word" style={{ fontSize: 36 }}>משק בית חדש</div></div>
       <div className="card stack">
         <div className="grid2">
           <Field label="שם ראשון (סגול)"><input className="input" value={a.name} onChange={e => setA({ ...a, name: e.target.value })} /></Field>
@@ -139,9 +139,9 @@ export function Join({ route }: { route: Route }) {
 
   return (
     <div className="setup reveal">
-      <div className="brand">
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}><Mark size={56} /></div>
-        <div className="word" style={{ fontSize: 44 }}>הצטרפות לבית</div>
+      <div className="brand-hero">
+        <Logo size={130} eager />
+        <div className="word" style={{ fontSize: 40 }}>הצטרפות לבית</div>
         <div className="slogan">עוד רגע ושני הטלפונים מסונכרנים.</div>
       </div>
       <InstallHint />

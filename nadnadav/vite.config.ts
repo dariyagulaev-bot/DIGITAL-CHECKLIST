@@ -13,7 +13,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/apple-touch-icon.png', 'icons/icon.svg', 'icons/badge-96.png'],
+      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/badge-96.png', 'brand/logo-128.webp', 'brand/logo-256.webp', 'brand/logo-512.webp'],
       manifest: {
         id: './',
         name: 'נדנדב',
@@ -25,12 +25,17 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F4F1EA',
-        theme_color: '#F4F1EA',
+        background_color: '#F2E7FC', // Android builds its opening screen from this colour + the icon + the name
+        theme_color: '#FAF7F2',
         categories: ['lifestyle', 'productivity'],
         icons: [
+          { src: 'icons/android/icon-48.png', sizes: '48x48', type: 'image/png' },
+          { src: 'icons/android/icon-72.png', sizes: '72x72', type: 'image/png' },
+          { src: 'icons/android/icon-96.png', sizes: '96x96', type: 'image/png' },
+          { src: 'icons/android/icon-144.png', sizes: '144x144', type: 'image/png' },
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ],
         shortcuts: [
@@ -40,7 +45,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // Store-size icons and iPhone launch images are fetched by the OS, not needed offline.
+        globIgnores: ['icons/ios/**', 'splash/**', 'brand/logo-512.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
         navigateFallback: 'index.html',
         importScripts: ['push-sw.js']
       }

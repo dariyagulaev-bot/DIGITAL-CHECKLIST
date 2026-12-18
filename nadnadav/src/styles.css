@@ -1,33 +1,36 @@
 /* נדנדב · warm editorial home. Ivory paper, ink, two pastel identities (lavender / blue). */
 :root {
-  --bg: #F4F1EA;
-  --bg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --surface: #FFFDF9;
-  --surface-2: #F9F6F0;
-  --surface-3: #EFEBE2;
-  --line: #E6E0D5;
-  --line-2: #D9D1C3;
-  --ink: #1F1C18;
-  --ink-2: #5E574E;
-  --ink-3: #958C80;
+  /* Palette from the logo: cream white, pastel purple (the logo's ring), soft blue, plum ink. */
+  --bg: #FAF7F2;
+  --bg-grain: radial-gradient(1200px 600px at 100% -10%, rgba(214, 196, 240, .35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(190, 214, 242, .28), transparent 60%);
+  --surface: #FFFDFA;
+  --surface-2: #F7F2FA;
+  --surface-3: #EEE7F5;
+  --line: #EAE2EF;
+  --line-2: #DCD2E4;
+  --ink: #2B2233;
+  --ink-2: #625A6E;
+  --ink-3: #9990A5;
+  --brand: #8F5DA1;
+  --brand-soft: #F2E7FC;
   --daria: #A98BDD;
-  --daria-ink: #7556B3;
-  --daria-soft: #EFE8FA;
+  --daria-ink: #7452AE;
+  --daria-soft: #F0E8FB;
   --nadav: #6FA2DE;
-  --nadav-ink: #3F73B3;
-  --nadav-soft: #E5EFFA;
-  --accent: #1F1C18;
-  --on-accent: #FFFDF9;
-  --ok: #6E9C7C;
-  --ok-soft: #E4EFE6;
-  --warn: #D49A4A;
-  --warn-soft: #F8ECDA;
-  --late: #D06C5E;
-  --late-soft: #F8E3DF;
-  --gray: #B5ADA1;
-  --overlay: rgba(31, 28, 24, .38);
-  --shadow: 0 1px 1px rgba(60, 45, 30, .04), 0 8px 24px -12px rgba(60, 45, 30, .12);
-  --shadow-lg: 0 24px 60px -20px rgba(40, 30, 20, .35);
+  --nadav-ink: #3C6EAC;
+  --nadav-soft: #E6F0FB;
+  --accent: #3E2B52;
+  --on-accent: #FFFDFA;
+  --ok: #6E9C88;
+  --ok-soft: #E3F0EA;
+  --warn: #CF9A52;
+  --warn-soft: #F8EDDD;
+  --late: #CF6E6E;
+  --late-soft: #F8E4E6;
+  --gray: #B4ABBE;
+  --overlay: rgba(43, 34, 51, .38);
+  --shadow: 0 1px 1px rgba(62, 43, 82, .04), 0 8px 24px -12px rgba(62, 43, 82, .14);
+  --shadow-lg: 0 24px 60px -20px rgba(62, 43, 82, .38);
   --font: "Heebo", -apple-system, "Segoe UI", Arial, sans-serif;
   --display: "Suez One", "Heebo", Georgia, serif;
   --r: 24px;
@@ -39,31 +42,33 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #15140F;
-  --bg-grain: none;
-  --surface: #1F1D18;
-  --surface-2: #26241E;
-  --surface-3: #302D26;
-  --line: #34312A;
-  --line-2: #433F36;
-  --ink: #F2EDE4;
-  --ink-2: #BDB5A8;
-  --ink-3: #857D71;
+  --bg: #16121B;
+  --bg-grain: radial-gradient(1000px 500px at 100% -10%, rgba(143, 93, 161, .18), transparent 60%), radial-gradient(800px 400px at -10% 110%, rgba(111, 162, 222, .12), transparent 60%);
+  --surface: #1F1A26;
+  --surface-2: #26202E;
+  --surface-3: #312A3A;
+  --line: #352E3F;
+  --line-2: #463D52;
+  --ink: #F3EEF7;
+  --ink-2: #C1B8CB;
+  --ink-3: #8A8095;
+  --brand: #B98BD0;
+  --brand-soft: #2E2438;
   --daria: #B79DE6;
   --daria-ink: #CDB8F2;
   --daria-soft: #2D2639;
   --nadav: #82B2EA;
   --nadav-ink: #A9CBF2;
   --nadav-soft: #1F2C3B;
-  --accent: #F2EDE4;
-  --on-accent: #15140F;
-  --ok: #8CBB99;
-  --ok-soft: #233128;
+  --accent: #E9DDF5;
+  --on-accent: #16121B;
+  --ok: #8CBBA6;
+  --ok-soft: #22302A;
   --warn: #E2B06A;
-  --warn-soft: #3A2E1D;
-  --late: #E58C7F;
-  --late-soft: #3D2522;
-  --gray: #6E675D;
+  --warn-soft: #3A2F22;
+  --late: #E58C8C;
+  --late-soft: #3D2426;
+  --gray: #6E6578;
   --overlay: rgba(0, 0, 0, .6);
   --shadow: none;
   --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, .7);
@@ -74,7 +79,7 @@
 [hidden] { display: none !important; }
 html, body, #root { min-height: 100%; }
 body {
-  margin: 0; background: var(--bg) var(--bg-grain); color: var(--ink);
+  margin: 0; background: var(--bg-grain), var(--bg); background-attachment: fixed; color: var(--ink);
   font-family: var(--font); font-size: 16px; line-height: 1.5; font-weight: 400;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overscroll-behavior-y: none;
 }
@@ -247,7 +252,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .legend .who { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; }
 .legend .dot { width: 10px; height: 10px; border-radius: 50%; }
 .legend .meta { font-size: 12px; color: var(--ink-3); }
-.quip { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-m); background: var(--surface-2); border: 1px dashed var(--line-2); font-size: 15px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
+.quip { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-m); background: var(--surface-2); border: 1px dashed color-mix(in srgb, var(--brand) 35%, var(--line-2)); font-size: 15px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
 .quip .q { font-family: var(--display); font-size: 28px; line-height: .8; color: var(--ink-3); }
 
 .stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -361,3 +366,30 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 a.icon-btn, .hero-head a, a.tile, a.btn { text-decoration: none; color: inherit; }
 a { color: var(--ink-2); }
+
+/* ---------- brand ---------- */
+.logo-img { display: block; border-radius: 50%; flex: none; object-fit: cover; }
+.logo .logo-img { box-shadow: 0 2px 10px -4px rgba(62, 43, 82, .35); }
+.brand-hero { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.brand-hero .logo-img { box-shadow: 0 18px 40px -18px rgba(62, 43, 82, .55), 0 0 0 8px rgba(242, 231, 252, .7); }
+.brand-hero .word { font-family: var(--display); font-size: 52px; line-height: 1; color: var(--accent); }
+.brand-hero .slogan { color: var(--ink-2); font-size: 17px; }
+
+/* ---------- splash ---------- */
+.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center;
+  background: radial-gradient(120% 80% at 50% 30%, #F6EEFD 0%, #F2E7FC 38%, #EAF1FB 100%); animation: splash-out .32s cubic-bezier(.4, 0, .2, 1) 1.5s forwards; pointer-events: none; }
+:root[data-theme="dark"] .splash { background: radial-gradient(120% 80% at 50% 30%, #2A2034 0%, #1C1622 60%, #151A24 100%); }
+.splash .halo { position: relative; display: grid; place-items: center; }
+.splash .halo::before { content: ''; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(169, 139, 221, .45), transparent); animation: halo 1.6s ease-out both; }
+.splash .logo-img { width: min(46vw, 200px); height: min(46vw, 200px); box-shadow: 0 26px 60px -24px rgba(62, 43, 82, .6); animation: logo-in .9s cubic-bezier(.2, .9, .25, 1.15) both; }
+.splash .word { font-family: var(--display); font-size: 48px; line-height: 1; color: var(--accent); animation: rise .7s cubic-bezier(.2, .9, .3, 1) .35s both; }
+.splash .slogan { font-size: 16px; color: var(--ink-2); letter-spacing: .01em; }
+.splash .slogan span { display: inline-block; animation: rise .5s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes logo-in { 0% { opacity: 0; transform: scale(.82) rotate(-4deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes halo { 0% { opacity: 0; transform: scale(.7); } 50% { opacity: 1; } 100% { opacity: .55; transform: scale(1.08); } }
+@keyframes splash-out { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .splash { animation: splash-out .2s ease .8s forwards !important; } }
+
+.summary-brand { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: linear-gradient(135deg, var(--daria-soft), var(--nadav-soft)); border: 1px solid var(--line); }
+.summary-brand .t { font-family: var(--display); font-size: 20px; line-height: 1.15; color: var(--accent); }
+.summary-brand .s { font-size: 13px; color: var(--ink-2); }

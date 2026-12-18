@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Icon, Mark } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { Logo } from '../components/Logo';
 import { Avatar, Chips, Empty, SectionTitle, Seg, Sheet } from '../components/ui';
 import { Donut } from '../components/Charts';
 import { TaskRow } from '../components/TaskBits';
@@ -120,7 +121,7 @@ export function Home() {
   return (
     <div className="stack reveal">
       <div className="hero-head">
-        <a className="logo grow" href="#/"><Mark size={30} /><span className="word">נדנדב</span></a>
+        <a className="logo grow" href="#/"><Logo size={42} eager /><span className="word">נדנדב</span></a>
         <button className="icon-btn" onClick={() => openSheet({ kind: 'search' })} aria-label="חיפוש"><Icon name="search" size={20} /></button>
         <a className="icon-btn" href="#/notices" aria-label="התראות"><Icon name="bell" size={20} />{unread > 0 && <span className="badge-dot">{unread > 9 ? '9+' : unread}</span>}</a>
         <a href="#/settings" aria-label="פרופיל"><Avatar m={me} /></a>

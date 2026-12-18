@@ -2,10 +2,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { Store, type Applied } from './store';
 import { generateVapidKeys, sendPush, b64u, type PushSubscriptionJSON, type VapidKeys } from './webpush';
 import { instantFor, planTick, inMode, prefAllows, type Outgoing } from '../shared/notify';
+import { isLiveNudge, nextNudgeAt, nudgeStep, nudgeTitle, quickReplyText, replyPatch } from '../shared/nudges';
 import { localNow, isQuiet, addDays, zonedTime } from '../shared/dates';
 import { afterDone, makeCompletion } from '../shared/tasks';
 import { MAX_OPS_PER_BATCH } from '../shared/merge';
-import type { Household, Member, MemberId, Op, ShopTrip, SyncRecord, Task } from '../shared/types';
+import type { Household, Member, MemberId, Nudge, Op, Product, ShopTrip, SyncRecord, Task } from '../shared/types';
 
 /**
  * Nadnadav server: one Durable Object per household. It is the household's shared database
@@ -86,6 +87,8 @@ export class HouseholdDO extends DurableObject<Env> {
       }
 
       if (path === '/act' && req.method === 'POST') return this.notificationAction(await req.json());
+      if (path === '/nreply' && req.method === 'POST') return this.nudgeReply(await req.json());
+      if (path === '/nopen' && req.method === 'POST') return this.nudgeOpened(await req.json());
 
       if (path === '/vapid') return json({ key: (await this.vapid()).publicKey });
 
@@ -114,7 +117,7 @@ export class HouseholdDO extends DurableObject<Env> {
           this.broadcast(applied.map(a => a.rec));
           this.ctx.waitUntil(this.react(applied, member));
         }
-        await this.ensureAlarm();
+        await this.scheduleAlarm();
         const ch = s.changesSince(Number(b.since ?? 0) || 0);
         return json({ ...ch, me: member });
       }
@@ -197,8 +200,121 @@ export class HouseholdDO extends DurableObject<Env> {
         const recent = this.store.all<{ from: string; at: number }>('nudge').filter(n => n.from === by && Date.now() - n.at < 3600000).length;
         if (recent > (hh.nudgeLimitPerHour || 3)) continue; // too many nudges this hour: keep it in the app, no push
       }
+      if (a.op.kind === 'nudge' && !a.before && a.after) {
+        const sent = this.store.all<{ from: string; at: number }>('nudge').filter(n => n.from === by && Date.now() - n.at < 3600000).length;
+        if (sent > (hh.nudgeLimitPerHour || 3)) {
+          // over the hourly limit: keep it in the app, don't push
+          const p = this.store.patch('nudge', a.op.id, { status: 'stopped', stopReason: 'limit' });
+          if (p) this.broadcast([p]);
+        }
+      }
       for (const o of instantFor({ kind: a.op.kind, before: a.before, after: a.after, by }, { members, openTrips })) await this.deliver(o);
     }
+    if (applied.some(a => ['nudge', 'task', 'done', 'product', 'member'].includes(a.op.kind))) {
+      await this.runNudges();
+      await this.scheduleAlarm();
+    }
+  }
+
+  /** Sends, defers, repeats and stops nudges according to shared/nudges.ts. */
+  private async runNudges() {
+    const s = this.store;
+    const live = s.all<Nudge>('nudge').filter(isLiveNudge);
+    if (!live.length) return;
+    const members = this.members();
+    const hh = this.household();
+    const now = Date.now();
+    const daily = s.metaJson<{ day: Record<string, string>; n: Record<string, number> }>('daily', { day: {}, n: {} });
+    for (const n of live) {
+      const receiver = members.find(m => m.id === n.to);
+      const sender = members.find(m => m.id === n.from);
+      if (!receiver) continue;
+      const day = localNow(now, receiver.tz || hh.tz).day;
+      const step = nudgeStep(n, {
+        now, receiver, householdTz: hh.tz,
+        task: n.taskId ? (s.get('task', n.taskId) as Task | null) : undefined,
+        product: n.productId ? (s.get('product', n.productId) as Product | null) : undefined,
+        sentToday: daily.day[receiver.id] === day ? daily.n[receiver.id] ?? 0 : 0
+      });
+      if (!step) continue;
+      let patch: Record<string, unknown> = { ...step.patch };
+      if (step.send) {
+        const r = await this.deliver({
+          to: receiver.id, kind: 'nudges', title: nudgeTitle(n, sender), body: n.text,
+          url: `#/nudges?id=${n.id}`, tag: `nudge-${n.id}`, auto: (n.sentCount ?? 0) > 0,
+          nudgeAct: { id: n.id, withDone: !!n.taskId }
+        });
+        patch.pushed = !!n.pushed || r.sent > 0;
+      }
+      patch = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? null]));
+      const rec = s.patch('nudge', n.id, patch);
+      if (rec) this.broadcast([rec]);
+    }
+  }
+
+  /** Earliest of: the 15-minute reminder clock, the next scheduled/repeating nudge. */
+  private async scheduleAlarm() {
+    const now = Date.now();
+    const nudgeAt = nextNudgeAt(this.store.all<Nudge>('nudge'));
+    const want = Math.max(now + 1000, Math.min(now + TICK_MS, nudgeAt ?? Infinity));
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > want || cur < now - 60000) await this.ctx.storage.setAlarm(want);
+  }
+
+  private async completeTask(task: Task, m: string, now: number): Promise<SyncRecord[]> {
+    const s = this.store;
+    const members = this.members();
+    const me = members.find(x => x.id === m);
+    const tz = me?.tz || this.household().tz;
+    const today = localNow(now, tz).day;
+    const recs: SyncRecord[] = [];
+    const c = makeCompletion(task, m, now, today, { weekStart: this.household().weekStart });
+    if (s.get('done', c.id)) return recs;
+    recs.push(s.put('done', c.id, c as unknown as Record<string, unknown>, m, now));
+    const p = s.patch('task', task.id, Object.fromEntries(Object.entries(afterDone(task, m, now, today)).map(([k, v]) => [k, v ?? null])), m, now);
+    if (p) recs.push(p);
+    recs.push(s.put('activity', `a${now.toString(36)}`, { by: m, at: now, type: 'task', text: `${he(me, 'ביצעה', 'ביצע')} את ״${task.title}״ (מההתראה)`, ref: { kind: 'task', id: task.id }, category: task.category }, m, now));
+    return recs;
+  }
+
+  private async nudgeSigOk(b: { id: string; m: string; sig: string }) {
+    return !!b?.id && !!b.m && !!b.sig && (await hmac(this.store.meta('actsecret') ?? '', `n|${b.id}|${b.m}`)) === b.sig;
+  }
+
+  /** Quick reply pressed on a nudge notification (Android buttons). */
+  private async nudgeReply(b: { id: string; m: string; sig: string; action: string }): Promise<Response> {
+    if (!(await this.nudgeSigOk(b))) return json({ error: 'bad signature' }, 403);
+    const s = this.store;
+    const n = s.get('nudge', b.id) as Nudge | null;
+    if (!n || n.to !== b.m) return json({ ok: false });
+    const members = this.members();
+    const replier = members.find(x => x.id === n.to), sender = members.find(x => x.id === n.from);
+    if (!replier || !sender) return json({ ok: false });
+    const now = Date.now();
+    const recs: SyncRecord[] = [];
+    if (b.action === 'done' && n.taskId) {
+      const t = s.get('task', n.taskId) as Task | null;
+      if (t && !t.archived) recs.push(...(await this.completeTask(t, b.m, now)));
+    }
+    const patch = replyPatch(n, b.action, quickReplyText(b.action, replier, sender), now);
+    patch.openedVia = n.openedVia ?? 'push';
+    const rec = s.patch('nudge', n.id, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? null])), b.m, now);
+    if (rec) recs.push(rec);
+    this.broadcast(recs);
+    for (const o of instantFor({ kind: 'nudge', before: n as unknown as Record<string, unknown>, after: rec?.data ?? null, by: b.m }, { members })) await this.deliver(o);
+    await this.runNudges();
+    return json({ ok: true });
+  }
+
+  /** A nudge notification was tapped: record that it was opened. */
+  private async nudgeOpened(b: { id: string; m: string; sig: string }): Promise<Response> {
+    if (!(await this.nudgeSigOk(b))) return json({ error: 'bad signature' }, 403);
+    const n = this.store.get('nudge', b.id) as Nudge | null;
+    if (n && n.to === b.m && !n.openedAt) {
+      const rec = this.store.patch('nudge', n.id, { openedAt: Date.now(), openedVia: 'push' }, b.m);
+      if (rec) this.broadcast([rec]);
+    }
+    return json({ ok: true });
   }
 
   /** Writes the notice record and pushes it to the member's phones (respecting quiet hours and prefs). */
@@ -209,7 +325,8 @@ export class HouseholdDO extends DurableObject<Env> {
     const now = Date.now();
     const local = localNow(now, m.tz || this.household().tz);
     const quiet = isQuiet(local.minutes, m.quietFrom, m.quietTo);
-    const allowed = opts.force || (prefAllows(m, o.kind) && !quiet && !(o.kind === 'tasks' && inMode(m, local.day) && o.auto));
+    const muted = !!m.muteUntil && m.muteUntil > now;
+    const allowed = opts.force || (prefAllows(m, o.kind) && !quiet && !muted && !(o.kind === 'tasks' && inMode(m, local.day) && o.auto));
     const id = `${now.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     let sent = 0, status: number | undefined;
     if (allowed) {
@@ -219,6 +336,11 @@ export class HouseholdDO extends DurableObject<Env> {
         const secret = s.meta('actsecret') ?? '';
         payload.act = { api: `${s.meta('origin') ?? ''}/api/h/${s.meta('hid')}/act`, t: o.taskAct.taskId, m: m.id, due: o.taskAct.due ?? '', sig: await hmac(secret, `${o.taskAct.taskId}|${m.id}`) };
         payload.actions = [{ action: 'done', title: '✓ בוצע' }, { action: 'snooze', title: '⏰ בעוד שעה' }];
+      }
+      if (o.nudgeAct) {
+        const secret = s.meta('actsecret') ?? '';
+        payload.nact = { api: `${s.meta('origin') ?? ''}/api/h/${s.meta('hid')}`, id: o.nudgeAct.id, m: m.id, sig: await hmac(secret, `n|${o.nudgeAct.id}|${m.id}`) };
+        payload.actions = [{ action: 'doing', title: '👍 טוב טוב, אני עושה' }, o.nudgeAct.withDone ? { action: 'done', title: '✓ כבר ביצעתי' } : { action: '5min', title: '⏳ עוד חמש דקות' }];
       }
       for (const sub of s.subsFor(m.id)) {
         try {
@@ -265,13 +387,7 @@ export class HouseholdDO extends DurableObject<Env> {
     if (!['done', 'snooze', 'evening', 'tomorrow'].includes(b.action)) return json({ ok: true });
     if (b.action === 'done') {
       if (b.due && task.due !== b.due) return json({ ok: true, already: true }); // done meanwhile
-      const c = makeCompletion(task, b.m, now, today, { weekStart: this.household().weekStart });
-      if (!s.get('done', c.id)) {
-        recs.push(s.put('done', c.id, c as unknown as Record<string, unknown>, b.m, now));
-        const p = s.patch('task', task.id, Object.fromEntries(Object.entries(afterDone(task, b.m, now, today)).map(([k, v]) => [k, v ?? null])), b.m, now);
-        if (p) recs.push(p);
-        recs.push(s.put('activity', `a${now.toString(36)}`, { by: b.m, at: now, type: 'task', text: `${he(me, 'ביצעה', 'ביצע')} את ״${task.title}״ (מההתראה)`, ref: { kind: 'task', id: task.id }, category: task.category }, b.m, now));
-      }
+      recs.push(...(await this.completeTask(task, b.m, now)));
     } else {
       let until = now + 3600000;
       if (b.action === 'evening') { const t = zonedTime(today, '19:00', tz); until = t > now ? t : now + 3600000; }
@@ -284,14 +400,22 @@ export class HouseholdDO extends DurableObject<Env> {
       }
     }
     this.broadcast(recs);
+    await this.runNudges();
     return json({ ok: true });
   }
 
   // ---------------- the reminder clock ----------------
 
   async alarm() {
-    try { await this.tick(); } catch (e) { console.error('tick failed', (e as Error).message); }
-    await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+    try { await this.runNudges(); } catch (e) { console.error('nudges failed', (e as Error).message); }
+    const last = Number(this.store.meta('lastTick') ?? 0);
+    if (Date.now() - last >= TICK_MS - 30000) {
+      this.store.setMeta('lastTick', String(Date.now()));
+      try { await this.tick(); } catch (e) { console.error('tick failed', (e as Error).message); }
+    }
+    const nudgeAt = nextNudgeAt(this.store.all<Nudge>('nudge'));
+    const nextTick = Number(this.store.meta('lastTick') ?? Date.now()) + TICK_MS;
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, Math.min(nextTick, nudgeAt ?? Infinity)));
   }
 
   private async tick() {

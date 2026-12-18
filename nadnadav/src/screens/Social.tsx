@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Chips, Empty, Field, SectionTitle, Top } from '../components/ui';
+import { Avatar, Chips, Empty, Field, SectionTitle, Seg, Top } from '../components/ui';
 import { useHome } from '../data/hooks';
-import { replyNudge, requestToShop, requestToTask, sendRequest, setRequestStatus } from '../data/actions';
+import { cancelNudge, markNudgesOpened, replyNudge, requestToShop, requestToTask, sendRequest, setRequestStatus } from '../data/actions';
+import { QUICK_REPLIES, quickReplyText } from '../../shared/nudges';
 import { mutate, useKind } from '../data/store';
-import { openSheet } from '../lib/bus';
 import { ago, g, relDay, time } from '../lib/format';
 import { localNow } from '../../shared/dates';
-import type { HomeRequest, RequestStatus } from '../../shared/types';
+import type { HomeRequest, Nudge, RequestStatus } from '../../shared/types';
 import type { Route } from '../router';
 
 const TYPES: Record<string, string> = { task: 'מטלות', product: 'מלאי', shop: 'קניות', trip: 'סופר', nudge: 'נדנודים', request: 'בקשות', expense: 'הוצאות', reward: 'פרסים' };
@@ -122,31 +122,63 @@ export function Requests({ route }: { route: Route }) {
   );
 }
 
+const STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'נשלח…', cls: '' }, scheduled: { label: '⏰ מתוזמן', cls: 'warn' }, active: { label: '🔁 חוזר', cls: 'warn' },
+  sent: { label: 'נשלח', cls: 'ok' }, canceled: { label: 'בוטל', cls: '' }, stopped: { label: 'הסתיים', cls: '' }
+};
+const STOP: Record<string, string> = { done: 'המטלה בוצעה ✓', bought: 'המוצר נקנה ✓', max: 'הגיע למספר החזרות', gone: 'המטלה/המוצר נמחקו', limit: 'לא נשלח: יותר מדי נדנודים בשעה' };
+const fmt = (ts: number) => new Date(ts).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 export function Nudges({ route }: { route: Route }) {
-  const { me, partner, members, now, today } = useHome();
+  const { me, partner, members, now } = useHome();
   const all = useKind('nudge').sort((a, b) => b.at - a.at);
+  const tasks = useKind('task');
+  const products = useKind('product');
   const focus = route.q.get('id');
+  const [tab, setTab] = useState<'received' | 'sent' | 'upcoming'>(route.q.get('tab') === 'upcoming' ? 'upcoming' : focus && all.find(n => n.id === focus)?.from === me.id ? 'sent' : 'received');
   const [reply, setReply] = useState<Record<string, string>>({});
+  const live = (n: Nudge) => ['pending', 'scheduled', 'active'].includes(n.status ?? '');
+  const received = all.filter(n => n.to === me.id && (!n.status || (n.sentCount ?? 0) > 0));
+  const sent = all.filter(n => n.from === me.id);
+  const upcoming = all.filter(n => n.from === me.id && live(n));
+  useEffect(() => { void markNudgesOpened(received.filter(n => !n.openedAt).map(n => n.id)); }, [received.length]);
+  const list = tab === 'received' ? received : tab === 'sent' ? sent : upcoming;
   return (
     <div className="stack">
-      <Top title="נדנודים" back="#/more" />
-      {partner && <button className="btn primary block" onClick={() => openSheet({ kind: 'nudge', to: partner.id })}>נדנוד חדש ל{partner.name} 👉</button>}
-      {all.length === 0 && <Empty emoji="👉" title="עוד אין נדנודים" />}
-      {all.slice(0, 60).map(n => {
+      <Top title="נדנודים" sub="היסטוריה, תגובות ומתוזמנים" back="#/more" />
+      {partner && <a className="btn primary block" href="#/launch">🚀 שגר נדנוד ל{partner.name}</a>}
+      <Seg value={tab} onChange={setTab} options={[{ v: 'received', label: `קיבלתי · ${received.length}` }, { v: 'sent', label: `שלחתי · ${sent.length}` }, { v: 'upcoming', label: `מתוזמנים · ${upcoming.length}` }]} />
+      {list.length === 0 && <Empty emoji="👉" title={tab === 'upcoming' ? 'אין נדנודים מתוזמנים' : 'עוד אין נדנודים'} />}
+      {list.slice(0, 80).map(n => {
         const mine = n.from === me.id;
         const other = members.find(m => m.id === (mine ? n.to : n.from));
+        const st = STATUS[n.status ?? 'sent'];
+        const task = tasks.find(t => t.id === n.taskId), product = products.find(p => p.id === n.productId);
         return (
           <div key={n.id} className="card stack s" style={focus === n.id ? { borderColor: 'var(--ink)' } : undefined}>
-            <div className="row"><Avatar m={mine ? me : other} size="sm" /><span className="grow small muted">{mine ? `נשלח ל${other?.name}` : `מ${other?.name}`} · {ago(n.at, now)}</span></div>
+            <div className="row"><Avatar m={other} size="sm" /><span className="grow small muted">{mine ? `ל${other?.name}` : `מ${other?.name}`} · {ago(n.at, now)}</span><span className={`pill ${st.cls}`}>{st.label}</span></div>
+            {n.title && <b>{n.title}</b>}
             <div>{n.text}</div>
-            {n.reply && <div className="banner small">↩ {n.reply}{n.plannedAt ? ` · מתוכנן: ${relDay(localNow(n.plannedAt, 'Asia/Jerusalem').day, today)} ${time(n.plannedAt)}` : ''}</div>}
+            {(task || product) && <div className="row s"><span className="pill">{task ? `${task.emoji ?? '✅'} ${task.title}` : `${product!.emoji ?? '📦'} ${product!.name}`}</span>{n.repeat && <span className="pill">🔁 {n.repeat.everyMin >= 1440 ? 'פעם ביום' : `כל ${n.repeat.everyMin / 60} ש׳`} · עד {n.repeat.max}</span>}</div>}
+            {mine && (
+              <div className="tiny muted" style={{ display: 'grid', gap: 2 }}>
+                {n.status === 'scheduled' && <span>⏰ יישלח {fmt(n.sendAt ?? n.at)}</span>}
+                {n.status === 'active' && n.nextAt && <span>🔁 נשלח {n.sentCount} פעמים · הבא {fmt(n.nextAt)}</span>}
+                {n.status === 'pending' && n.nextAt && <span>⏳ ממתין לסוף השעות השקטות ({fmt(n.nextAt)})</span>}
+                {n.status === 'stopped' && n.stopReason && <span>{STOP[n.stopReason]}</span>}
+                {(n.sentCount ?? 0) > 0 || !n.status ? <span>{n.pushed || !n.status ? '📱 הגיע לטלפון' : `📵 לא הגיע לטלפון: אצל ${other?.name ?? ''} ההתראות עוד לא הופעלו או כבויות (נשמר באפליקציה)`}{n.lastSentAt ? ` · ${time(n.lastSentAt)}` : ''}</span> : null}
+                {(n.sentCount ?? 0) > 0 && <span>{n.openedAt ? `👀 נפתח ${time(n.openedAt)} ${n.openedVia === 'push' ? '(מההתראה)' : '(באפליקציה)'}` : '• טרם נפתח'}</span>}
+              </div>
+            )}
+            {n.reply && <div className="banner small">↩ {n.reply}{n.plannedAt ? ` · מתוכנן: ${fmt(n.plannedAt)}` : ''}</div>}
+            {mine && live(n) && <button className="btn xs danger" style={{ justifySelf: 'start' }} onClick={() => cancelNudge(n)}>ביטול הנדנוד</button>}
             {!mine && !n.reply && (
               <div className="stack s">
                 <div className="row wrap s">
-                  {['על זה! 👍', 'היום בערב', 'מחר', 'כבר עשיתי ✓'].map(t => <button key={t} className="btn xs soft" onClick={() => replyNudge(n.id, t, t === 'היום בערב' ? new Date(new Date().setHours(19, 0, 0, 0)).getTime() : t === 'מחר' ? new Date(new Date().setHours(24 + 18, 0, 0, 0)).getTime() : undefined)}>{t}</button>)}
+                  {QUICK_REPLIES.filter(q => q.key !== 'done' || n.taskId).map(q => <button key={q.key} className="btn xs soft" onClick={() => replyNudge(n, q.key)}>{quickReplyText(q.key, me, other ?? me)}</button>)}
                 </div>
-                <div className="addbar"><input placeholder="תשובה…" value={reply[n.id] ?? ''} onChange={e => setReply({ ...reply, [n.id]: e.target.value })} /><button className="btn sm primary" disabled={!reply[n.id]?.trim()} onClick={() => replyNudge(n.id, reply[n.id].trim())}>שליחה</button></div>
-                <input className="input" type="datetime-local" aria-label="מועד מתוכנן" onChange={e => e.target.value && replyNudge(n.id, `מתוכנן ל-${e.target.value.replace('T', ' ')}`, new Date(e.target.value).getTime())} />
+                <div className="addbar"><input placeholder="תשובה משלך…" value={reply[n.id] ?? ''} onChange={e => setReply({ ...reply, [n.id]: e.target.value })} /><button className="btn sm primary" disabled={!reply[n.id]?.trim()} onClick={() => replyNudge(n, 'custom', reply[n.id])}>שליחה</button></div>
+                <label className="row s small muted">מתי {g(me, 'תבצעי', 'תבצע')}? <input className="input" style={{ flex: 1 }} type="datetime-local" onChange={e => e.target.value && replyNudge(n, 'custom', `מתוכנן ל-${fmt(new Date(e.target.value).getTime())}`, new Date(e.target.value).getTime())} /></label>
               </div>
             )}
           </div>

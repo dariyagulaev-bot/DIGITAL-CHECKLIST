@@ -114,6 +114,16 @@ function Notifications({ me }: { me: Member }) {
           <Field label="תזכורת בוקר"><input className="input" type="time" value={me.remindAt} onChange={e => patch('member', me.id, { remindAt: e.target.value })} /></Field>
           <Field label="נדנודי איחור מ-"><input className="input" type="time" value={me.nagAt} onChange={e => patch('member', me.id, { nagAt: e.target.value })} /></Field>
         </div>
+        <div className="stack s">
+          <span className="small">השתקה זמנית של כל ההתראות{me.muteUntil && me.muteUntil > Date.now() ? ` · מושתק עד ${new Date(me.muteUntil).toLocaleString('he-IL', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</span>
+          <div className="row wrap s">
+            <button className="btn xs soft" onClick={() => patch('member', me.id, { muteUntil: Date.now() + 3600000 })}>שעה</button>
+            <button className="btn xs soft" onClick={() => patch('member', me.id, { muteUntil: Date.now() + 3 * 3600000 })}>3 שעות</button>
+            <button className="btn xs soft" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); const [h, mi] = me.remindAt.split(':').map(Number); d.setHours(h, mi, 0, 0); void patch('member', me.id, { muteUntil: d.getTime() }); }}>עד מחר בבוקר</button>
+            {me.muteUntil && me.muteUntil > Date.now() ? <button className="btn xs ghost" onClick={() => patch('member', me.id, { muteUntil: undefined })}>ביטול השתקה</button> : null}
+          </div>
+          <span className="tiny muted">נדנודים שמגיעים בזמן ההשתקה או בשעות השקטות יישלחו כשהן נגמרות.</span>
+        </div>
         <div className="row between"><span className="small">מקסימום התראות אוטומטיות ביום</span><Stepper value={me.maxPerDay} min={1} onChange={maxPerDay => patch('member', me.id, { maxPerDay })} /></div>
         <hr className="divider" />
         <Toggle label="מטלות ונדנודי איחור" checked={n.tasks} onChange={tasks => setN({ tasks })} />
