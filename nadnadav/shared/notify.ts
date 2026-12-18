@@ -22,6 +22,7 @@ export interface Outgoing {
   phraseId?: string;
   auto: boolean; // counts toward the daily limit
   taskAct?: { taskId: string; due?: Day };
+  nudgeAct?: { id: string; withDone: boolean }; // quick-reply buttons on the notification
 }
 
 const f = (m: Member | undefined, fem: string, masc: string) => (m?.gender === 'f' ? fem : masc);
@@ -79,7 +80,7 @@ export function instantFor(c: Change, ctx: { members: Member[]; tasks?: Task[]; 
 
   if (c.kind === 'nudge') {
     const n = c.after as unknown as Nudge | null, b = c.before as unknown as Nudge | null;
-    if (n && !b) out.push({ to: n.to, kind: 'nudges', title: `נדנוד מ${name} 👉`, body: n.text, url: n.taskId ? `#/tasks?id=${n.taskId}` : n.productId ? '#/shop' : `#/nudges?id=${n.id}`, tag: `nudge-${n.id}`, auto: false, taskAct: n.taskId ? { taskId: n.taskId } : undefined });
+    // New nudges are sent by the nudge rules (shared/nudges.ts: now, scheduled, repeating). Here: replies.
     if (n && b && n.reply && n.reply !== b.reply) out.push({ to: n.from, kind: 'nudges', title: `${name} ${f(by, 'ענתה', 'ענה')}`, body: n.reply, url: `#/nudges?id=${n.id}`, tag: `nudge-${n.id}`, auto: false });
   }
 
@@ -169,6 +170,7 @@ export function planTick(s: Snapshot, now: number, rand: () => number = Math.ran
     const l = localNow(now, tz);
     const today = l.day;
     if (isQuiet(l.minutes, m.quietFrom, m.quietTo)) continue;
+    if (m.muteUntil && m.muteUntil > now) continue;
     const partner = s.members.find(x => x.id !== m.id);
     const away = inMode(m, today);
     const cands: Outgoing[] = [];

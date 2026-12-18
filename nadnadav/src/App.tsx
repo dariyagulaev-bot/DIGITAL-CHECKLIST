@@ -21,6 +21,7 @@ import { Expenses } from './screens/Expenses';
 import { Maintenance } from './screens/Maintenance';
 import { Meals } from './screens/Meals';
 import { Activity, Notices, Requests, Nudges } from './screens/Social';
+import { Launch } from './screens/Launch';
 
 export function App() {
   const route = useRoute();
@@ -91,14 +92,15 @@ function Loaded() {
     summary: () => <Summary route={route} />,
     achievements: () => <Achievements />,
     settings: () => <Settings route={route} />,
-    phrases: () => <Phrases />,
+    phrases: () => <Phrases route={route} />,
     expenses: () => <Expenses route={route} />,
     maintenance: () => <Maintenance />,
     meals: () => <Meals route={route} />,
     activity: () => <Activity />,
     notices: () => <Notices />,
     requests: () => <Requests route={route} />,
-    nudges: () => <Nudges route={route} />
+    nudges: () => <Nudges route={route} />,
+    launch: () => <Launch route={route} />
   };
   const screen = (screens[route.path] ?? screens[''])();
 

@@ -13,7 +13,7 @@ self.addEventListener('push', event => {
     lang: 'he',
     dir: 'rtl',
     actions: (data.actions || []).slice(0, 2),
-    data: { url: new URL(data.url || './', scope).href.replace(/\/#/, '/#'), act: data.act || null, path: data.url || '' }
+    data: { act: data.act || null, nact: data.nact || null, path: data.url || '' }
   }));
 });
 
@@ -21,6 +21,18 @@ self.addEventListener('notificationclick', event => {
   const n = event.notification;
   const d = n.data || {};
   n.close();
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // Nudge: quick-reply buttons, and "opened" when the notification itself is tapped
+  if (d.nact) {
+    const base = { id: d.nact.id, m: d.nact.m, sig: d.nact.sig };
+    if (event.action) {
+      event.waitUntil(post(d.nact.api + '/nreply', { ...base, action: event.action })
+        .then(() => self.registration.showNotification('נדנדב', { body: 'התשובה נשלחה ✓', tag: 'nreply', lang: 'he', dir: 'rtl', icon: new URL('icons/icon-192.png', self.registration.scope).href }))
+        .catch(() => self.registration.showNotification('נדנדב', { body: 'אין חיבור. אפשר לענות מתוך האפליקציה.', tag: 'act-fail' })));
+      return;
+    }
+    event.waitUntil(post(d.nact.api + '/nopen', base).catch(() => {}));
+  }
   if (event.action && d.act) {
     event.waitUntil(fetch(d.act.api, {
       method: 'POST',

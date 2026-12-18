@@ -38,6 +38,7 @@ export interface Member {
   notify: NotifyPrefs;
   mode: MemberMode;
   modeUntil?: Day;
+  muteUntil?: number; // temporary silence for every push (ms)
   tz?: string;
   createdAt: number;
 }
@@ -219,16 +220,43 @@ export interface Completion {
 
 export type NudgeKind = 'gentle' | 'funny' | 'urgent' | 'waiting' | 'today' | 'when' | 'still_open' | 'custom';
 
+/**
+ * A nudge ("נדנוד"): a real push to a partner. Sent now, at a scheduled time, or repeated until the
+ * linked task is done / the product is bought. The server sends it and keeps its delivery state.
+ *   pending   → created, the server sends it on the next step (or defers it to the end of quiet hours)
+ *   scheduled → waits for sendAt
+ *   active    → a repeating nudge between sends
+ *   sent      → one-time nudge delivered
+ *   stopped   → repeat ended by itself (task done, product bought, max reached)
+ *   canceled  → canceled by the sender
+ */
+export type NudgeStatus = 'pending' | 'scheduled' | 'active' | 'sent' | 'stopped' | 'canceled';
+
 export interface Nudge {
   id: string;
   from: MemberId;
   to: MemberId;
   kind: NudgeKind;
+  title?: string;
   text: string;
   taskId?: string;
   productId?: string;
-  at: number;
+  at: number; // created
+  status?: NudgeStatus; // missing = legacy nudge (already sent)
+  sendAt?: number; // scheduled first send
+  repeat?: { everyMin: number; max: number }; // repeat while the task is open / product missing
+  nextAt?: number; // next send (deferrals and repeats)
+  sentCount?: number;
+  firstSentAt?: number;
+  lastSentAt?: number;
+  pushed?: boolean; // reached at least one phone
+  stopReason?: 'done' | 'bought' | 'max' | 'gone' | 'limit';
+  phraseId?: string;
+  category?: string;
+  openedAt?: number; // opened from the notification or seen in the app
+  openedVia?: 'push' | 'app';
   reply?: string;
+  replyKey?: string;
   plannedAt?: number;
   repliedAt?: number;
 }

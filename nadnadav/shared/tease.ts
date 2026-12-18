@@ -5,11 +5,11 @@ import type { Gender, NagLevel, PhraseOverride, Task } from './types';
 
 export interface RenderCtx {
   vars: Record<string, string | number | undefined>;
-  genders: { to?: Gender; L?: Gender; G?: Gender; H?: Gender; P?: Gender };
+  genders: { to?: Gender; L?: Gender; G?: Gender; H?: Gender; P?: Gender; S?: Gender };
 }
 
 export function render(template: string, ctx: RenderCtx): string {
-  let out = template.replace(/\[(?:([LGHP]):)?([^|\]]*)\|([^\]]*)\]/g, (_m, who: string | undefined, f: string, m: string) => {
+  let out = template.replace(/\[(?:([LGHPS]):)?([^|\]]*)\|([^\]]*)\]/g, (_m, who: string | undefined, f: string, m: string) => {
     const g = who ? ctx.genders[who as 'L'] : ctx.genders.to;
     return g === 'f' ? f : m;
   });

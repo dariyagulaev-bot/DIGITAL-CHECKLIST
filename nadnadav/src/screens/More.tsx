@@ -4,6 +4,7 @@ import { useHome, useSyncState } from '../data/hooks';
 import { useKind } from '../data/store';
 
 const ITEMS: { href: string; icon: string; label: string; sub: string }[] = [
+  { href: '#/launch', icon: 'poke', label: 'שגר נדנוד', sub: 'התראה אישית לבן/בת הזוג, עכשיו או בתזמון' },
   { href: '#/inventory', icon: 'box', label: 'מלאי הבית', sub: 'מה יש, מה חסר, תוקף' },
   { href: '#/expenses', icon: 'wallet', label: 'הוצאות', sub: 'תשלומים, תקציב והתחשבנות' },
   { href: '#/maintenance', icon: 'wrench', label: 'תחזוקה', sub: 'מכשירים, אחריות, טיפולים' },
@@ -13,7 +14,7 @@ const ITEMS: { href: string; icon: string; label: string; sub: string }[] = [
   { href: '#/achievements', icon: 'trophy', label: 'הישגים ופרסים', sub: 'נקודות, מדליות, פרסים זוגיים' },
   { href: '#/activity', icon: 'feed', label: 'יומן פעילות', sub: 'כל מה שקרה בבית' },
   { href: '#/requests', icon: 'message', label: 'בקשות', sub: 'בקשות קצרות בין שניכם' },
-  { href: '#/nudges', icon: 'poke', label: 'נדנודים', sub: 'שנשלחו והתקבלו' },
+  { href: '#/nudges', icon: 'clock', label: 'היסטוריית נדנודים', sub: 'נשלחו, התקבלו, נפתחו, מתוזמנים' },
   { href: '#/since', icon: 'hourglass', label: 'כמה זמן עבר?', sub: 'מאז הביצוע האחרון' },
   { href: '#/phrases', icon: 'quote', label: 'משפטי נדנוד', sub: 'עריכה, מועדפים והוספה' },
   { href: '#/settings', icon: 'gear', label: 'הגדרות', sub: 'פרופיל, התראות, משק בית, גיבוי' }
