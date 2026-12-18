@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Icon, Mark } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { Logo } from '../components/Logo';
 import { Avatar, Empty, Field, SectionTitle, Seg, Toggle, Top } from '../components/ui';
 import { useHome } from '../data/hooks';
 import { cancelNudge, sendNudge } from '../data/actions';
@@ -54,7 +55,7 @@ export function Launch({ route }: { route: Route }) {
   const theirTasks = tasks.filter(t => t.due && (responsibleFor(t, t.due, weekStart) === to || t.assignee === 'both')).sort((a, b) => a.due!.localeCompare(b.due!));
   const missing = products.filter(p => p.status === 'out' || p.status === 'low');
 
-  if (!receiver || !ctx) return <div className="stack"><Top title="שגר נדנוד" back="#/" /><div className="card"><Empty emoji="👉" title="אין למי לנדנד עדיין">מזמינים את בן/בת הזוג מההגדרות.</Empty></div></div>;
+  if (!receiver || !ctx) return <div className="stack"><Top title={<span className="row s"><Logo size={36} eager />שגר נדנוד</span>} back="#/" /><div className="card"><Empty emoji="👉" title="אין למי לנדנד עדיין">מזמינים את בן/בת הזוג מההגדרות.</Empty></div></div>;
 
   const fill = (l: { id: string; text: string; cat?: string }, c = activeCat) => { setText(l.text); setTitle(titleFor(c, ctx)); setPhrase({ id: l.id, cat: c }); };
   const doSurprise = () => {
@@ -87,7 +88,7 @@ export function Launch({ route }: { route: Route }) {
 
   return (
     <div className="stack">
-      <Top title="שגר נדנוד" sub="התראה אמיתית לטלפון" back="#/">
+      <Top title={<span className="row s"><Logo size={36} eager />שגר נדנוד</span>} sub="התראה אמיתית לטלפון" back="#/">
         <a className="icon-btn" href="#/nudges" aria-label="היסטוריה"><Icon name="clock" size={20} /></a>
       </Top>
 
@@ -193,7 +194,7 @@ export function LockPreview({ title, body, withDone }: { title: string; body: st
       <div className="center" style={{ fontSize: 56, fontWeight: 300, lineHeight: 1.1, letterSpacing: '-0.02em', marginBottom: 14 }} dir="ltr">{now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false })}</div>
       <div style={{ background: 'rgba(255,255,255,.2)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderRadius: 18, padding: '10px 12px' }}>
         <div className="row s" style={{ fontSize: 12, opacity: 0.85 }}>
-          <span style={{ width: 20, height: 20, borderRadius: 5, background: '#F4F1EA', display: 'grid', placeItems: 'center' }}><Mark size={16} /></span>
+          <span style={{ width: 20, height: 20, borderRadius: 5, overflow: 'hidden', background: '#F2E7FC', display: 'grid', placeItems: 'center' }}><Logo size={20} eager /></span>
           <span className="grow">נדנדב</span><span>עכשיו</span>
         </div>
         <div style={{ fontWeight: 600, marginTop: 4 }}>{title}</div>

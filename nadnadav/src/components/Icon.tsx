@@ -60,13 +60,3 @@ export function Icon({ name, size = 22, stroke = 1.8, fill = false, className }:
     </svg>
   );
 }
-
-/** The Nadnadav mark: two overlapping rings, one home. */
-export function Mark({ size = 30 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="15" cy="20" r="10.5" fill="none" stroke="var(--daria)" strokeWidth="5" />
-      <circle cx="25" cy="20" r="10.5" fill="none" stroke="var(--nadav)" strokeWidth="5" style={{ mixBlendMode: 'multiply' }} />
-    </svg>
-  );
-}

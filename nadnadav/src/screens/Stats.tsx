@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Avatar, Empty, Field, SectionTitle, Seg, Sheet, Top } from '../components/ui';
 import { ShareLines, StackBars } from '../components/Charts';
+import { Logo } from '../components/Logo';
 import { useHome } from '../data/hooks';
 import { mutate, newId, patch, put, useKind } from '../data/store';
-import { g, minutesLabel, money, shortDate } from '../lib/format';
+import { MONTHS, g, minutesLabel, money, shortDate } from '../lib/format';
 import { REWARD_IDEAS, TASK_CATS } from '../../shared/catalog';
 import { addDays, monthStartOf, weekStartOf } from '../../shared/dates';
 import { compliance, leaderStreak, split, weeklyHistory, type SplitMode } from '../../shared/stats';
@@ -56,7 +57,7 @@ export function Stats() {
         <div className="tile"><span className="v num">{gapNow}%</span><span className="k">פער השבוע {prev?.total ? (gapNow > gapPrev ? '▲ גדל' : gapNow < gapPrev ? '▼ קטן' : '= זהה') : ''}</span></div>
         <div className="tile"><span className="v num">{cur?.total ?? 0}</span><span className="k">מטלות השבוע</span></div>
       </div>
-      <SectionTitle title="החודש" />
+      <div className="summary-brand"><Logo size={52} /><div className="grow"><div className="t">סיכום חודשי · {MONTHS[Number(today.slice(5, 7)) - 1]}</div><div className="s">{monthSplit.totalCount} מטלות בבית · {members.map(m => `${m.name} ${monthSplit.members.find(x => x.id === m.id)?.pct ?? 0}%`).join(' · ')}</div></div></div>
       <div className="card pad0 list">
         {members.map(m => {
           const ms = monthSplit.members.find(x => x.id === m.id)!;
@@ -99,6 +100,7 @@ export function Summary({ route }: { route: Route }) {
   return (
     <div className="stack">
       <Top title="סיכום שבועי" sub={`שבוע ${shortDate(s.week)}–${shortDate(addDays(s.week, 6))}`} back="#/more" />
+      <div className="summary-brand"><Logo size={56} /><div className="grow"><div className="t">נדנדב · השבוע שלכם</div><div className="s">בית אחד. שני אנשים. אחריות משותפת.</div></div></div>
       <div className="chips">
         <button className={`chip ${sel === 'live' ? 'on' : ''}`} onClick={() => setSel('live')}>השבוע (עד עכשיו)</button>
         {summaries.map(x => <button key={x.id} className={`chip ${sel === x.week ? 'on' : ''}`} onClick={() => setSel(x.week)}>{shortDate(x.week)}</button>)}

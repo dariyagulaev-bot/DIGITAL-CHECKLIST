@@ -1,5 +1,6 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { Icon, Mark } from './components/Icon';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Icon } from './components/Icon';
+import { Logo, Splash } from './components/Logo';
 import { ToastHost } from './components/ui';
 import { GlobalSheets } from './components/GlobalSheets';
 import { HomeContext, todayIn, useNow, useSession, type HomeCtx } from './data/hooks';
@@ -26,9 +27,10 @@ import { Launch } from './screens/Launch';
 export function App() {
   const route = useRoute();
   const session = useSession();
-  if (route.path === 'join') return <><Join route={route} /><ToastHost /></>;
-  if (!session) return <><Welcome /><ToastHost /></>;
-  return <Loaded />;
+  const [splash, setSplash] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setSplash(false), 1900); return () => clearTimeout(t); }, []);
+  const body = route.path === 'join' ? <><Join route={route} /><ToastHost /></> : !session ? <><Welcome /><ToastHost /></> : <Loaded />;
+  return <>{body}{splash && <Splash />}</>;
 }
 
 function Loaded() {
@@ -72,7 +74,7 @@ function Loaded() {
   if (!ctx) {
     return (
       <div className="setup center">
-        <div style={{ display: 'flex', justifyContent: 'center' }}><Mark size={56} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}><Logo size={96} eager /></div>
         <div className="display" style={{ fontSize: 28 }}>{households === undefined ? 'נדנדב' : 'מסנכרנים את הבית…'}</div>
         {households !== undefined && <p className="muted">מורידים את הנתונים מהשרת. אם זה לוקח זמן, בדקו את החיבור לאינטרנט.</p>}
         <ToastHost />
