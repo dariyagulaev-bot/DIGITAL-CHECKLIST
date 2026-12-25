@@ -8,7 +8,7 @@ const data = (t: Record<string, Rec[]>): Data => ({ list: k => t[k] ?? [], get: 
 const NOW = '2027-12-01';
 beforeEach(() => setToday(NOW)); afterEach(() => setToday(null));
 const contract = (x = {}): Rec => ({ id: 'c', personId: 'p', start: '2027-01-01', end: '2027-12-31', monthly: 1000, state: 'active', payDay: 10, ...x });
-const world = (c = contract(), charges: Rec[] = [], extra: Record<string, Rec[]> = {}) => data({ person: [{ id: 'p', name: 'ישראל ישראלי', companyId: 'k' }], company: [{ id: 'k', name: 'ABC' }], contract: [c], category: [{ id: 'g', name: 'ארנונה' }, { id: 'i', name: 'ביטוח מבנה', expiry: true }], charge: charges, ...extra });
+const world = (c = contract(), charges: Rec[] = [], extra: Record<string, Rec[]> = {}) => data({ person: [{ id: 'p', name: 'ישראל ישראלי', companyId: 'k' }], company: [{ id: 'k', name: 'ABC' }], contract: [c], category: [{ id: 'g', name: 'ארנונה' }, { id: 'i', name: 'ביטוח מבנה', expiry: true }], charge: charges, settings: [{ id: 'settings', track: true }], ...extra });
 
 describe('תאריכים', () => {
   it('חודשים עם הצמדה לסוף חודש', () => { expect(addMonths('2027-01-31', 1)).toBe('2027-02-28'); expect(addMonths('2027-02-28', 1, 31)).toBe('2027-03-31'); expect(addMonths('2028-01-31', 1)).toBe('2028-02-29'); expect(addMonths('2027-01-15', -2)).toBe('2026-11-15'); });
@@ -38,6 +38,11 @@ describe('תשלומים', () => {
   });
   it('שינוי יום בחודש לא יוצר תשלום כפול', () => { const payment = [{ id: 'h:2027-01', chargeId: 'h', personId: 'p', categoryId: 'g', due: '2027-01-01', amount: 300, status: 'paid' }]; expect(allPayments(world(contract({ monthly: 0 }), [ch({ start: '2027-01-20', freq: 'monthly' })], { payment }), '2027-02-28').map(p => p.status)).toEqual(['paid', 'late']); });
   it('עלות חודשית', () => { expect(chargeMonthly(ch())).toBe(150); expect(personMonthly(world(contract(), [ch(), ch({ id: 'h2', hidden: true })]), 'p')).toEqual({ fee: 1000, extras: 150, total: 1150 }); });
+});
+describe('עלויות בלבד (ברירת המחדל)', () => {
+  const ch: Rec = { id: 'h', personId: 'p', categoryId: 'g', amount: 300, freq: 'bimonthly' }, off = { settings: [] as Rec[] };
+  it('אין שולם, אין איחור, והסכום הוא תמיד המתוכנן', () => { const ps = allPayments(world(contract(), [ch], { ...off, payment: [{ id: 'h:2027-01', chargeId: 'h', personId: 'p', categoryId: 'g', due: '2027-01-01', amount: 300, paidAmount: 320, status: 'paid' }, { id: 'x:1', chargeId: 'x', personId: 'p', categoryId: 'g', due: '2027-02-01', amount: 99, status: 'paid' }] }), '2027-12-31'); expect(new Set(ps.map(p => p.status))).toEqual(new Set(['open'])); expect(sumPay(ps)).toBe(12000 + 6 * 300); });
+  it('אין התראות על תשלומים, ושאר ההתראות נשארות', () => { const t = new Set(buildAlerts(world(contract({ noticeDays: 14 }), [ch], off)).map(a => a.type)); expect(t.has('payment') || t.has('overdue')).toBe(false); expect(t.has('contract') && t.has('notice')).toBe(true); });
 });
 describe('חידוש', () => {
   const c = contract({ hasOption: true, optionsTotal: 2, optionsLeft: 2, optionMonths: 12, optionDeadline: '2027-11-01' });

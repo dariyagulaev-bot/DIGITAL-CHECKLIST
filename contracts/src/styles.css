@@ -101,3 +101,5 @@ input:not([type=checkbox],[type=range]),textarea,select{width:100%;background:va
 /* כפתורי הפעולה בחלון תמיד גלויים, גם כשהטופס ארוך מהמסך */
 .modal-body .actions{position:sticky;bottom:calc(-20px - var(--sb));z-index:3;background:var(--card);margin:12px -22px calc(-20px - var(--sb));padding:12px 22px calc(16px + var(--sb));border-top:1px solid var(--line)}.actions .err{flex:1 0 100%;margin:0}
 @container app (max-width:820px){.modal-body .actions{bottom:calc(-18px - var(--sb));margin:12px -16px calc(-18px - var(--sb));padding:11px 16px calc(12px + var(--sb))}}
+.side nav .more,.msheet nav .more{opacity:.8}.costs td.n b{font-size:16px}
+@container app (max-width:820px){.stack.costs td.main{margin-bottom:2px}}

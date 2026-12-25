@@ -6,7 +6,7 @@ import { categoriesFor } from '../data/actions';
 import { saveFile } from '../data/files';
 import { people } from '../domain/stats';
 import { store } from '../data/session';
-import type { Rec } from '../domain/calc';
+import { tracking, type Rec } from '../domain/calc';
 import { Avatar, guard, ICONS, L, openModal, toast, useStore } from './core';
 
 type P<T = any> = { value: T; onChange: (v: T) => void; id?: string; lazy?: boolean };
@@ -69,7 +69,7 @@ export function FieldRow({ label, hint, wide, required, children }: { label: str
 
 /** טופס שנבנה מהסכמה, כולל שדות מותאמים אישית */
 export function Fields({ table, value, onChange, lazy, only, skip, catId }: { table: Table; value: any; onChange: (p: Record<string, any>) => void; lazy?: boolean; only?: string[]; skip?: string[]; catId?: string }) {
-  const s = useStore(), fs = META[table].fields.filter(f => !f.internal && (!only || only.includes(f.key)) && !skip?.includes(f.key) && (!f.when || f.when(value)));
+  const s = useStore(), fs = META[table].fields.filter(f => !f.internal && (!f.track || tracking(s)) && (!only || only.includes(f.key)) && !skip?.includes(f.key) && (!f.when || f.when(value)));
   const defs = only ? [] : s.list('fieldDef').filter(d => d.entity === table && (table !== 'charge' || d.categoryId === (catId ?? value.categoryId))), groups = [...new Set(fs.map(f => f.group ?? ''))];
   const canAdd = !only && ['person', 'contract', 'company', 'charge'].includes(table) && (table !== 'charge' || (catId ?? value.categoryId));
   return <>{groups.map(g => <div key={g}>{g && <h4 className="fg">{g}</h4>}<div className="fields">{fs.filter(f => (f.group ?? '') === g).map(f => <FieldRow key={f.key} label={f.label} hint={f.hint} wide={f.wide || f.type === 'color' || f.type === 'icon'} required={f.required}>{id => <Input f={f} id={id} lazy={lazy} rec={value} value={value[f.key]} onChange={v => onChange({ [f.key]: v })} />}</FieldRow>)}</div></div>)}

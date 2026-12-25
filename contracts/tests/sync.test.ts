@@ -78,7 +78,7 @@ describe('סנכרון', () => {
 });
 describe('נתוני הדוגמה ופעולות', () => {
   it('כל המצבים מיוצגים, חידוש דו־שלבי ושחזור מגיבוי', async () => {
-    const { a } = await pair(); seedDemo(a); expect(a.list('person').length).toBeGreaterThanOrEqual(10); const ps = allPayments(a, today()); expect(ps.some(p => p.status === 'late')).toBe(true); expect(ps.some(p => p.status === 'paid')).toBe(true);
+    const { a } = await pair(); seedDemo(a); expect(a.list('person').length).toBeGreaterThanOrEqual(10); expect(allPayments(a, today()).every(p => p.status === 'open')).toBe(true); a.put('settings', 'settings', { track: true }); const ps = allPayments(a, today()); expect(ps.some(p => p.status === 'late')).toBe(true); expect(ps.some(p => p.status === 'paid')).toBe(true);
     const snap = structuredClone([...a.rows.values()]); renewContract(a, 'c1', { start: a.get('contract', 'c1')!.end.replace(/^\d+/, (y: string) => String(+y + 1)), end: '2099-01-01', monthly: 5, useOption: true }); a.remove('person', 'p2'); const extra = a.add('task', { title: 'חדש' });
     expect(() => renewContract(a, 'c1', {} as any)).toThrow('כבר חודש'); a.restoreFrom(snap); expect(a.get('contract', 'c1')!.state).toBe('active'); expect(a.get('person', 'p2')).toBeTruthy(); expect(a.get('task', extra)).toBeUndefined();
   });

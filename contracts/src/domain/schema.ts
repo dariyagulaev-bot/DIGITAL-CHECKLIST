@@ -10,6 +10,8 @@ export interface Field {
   ref?: Table; group?: string; wide?: boolean; hint?: string; required?: boolean;
   /** לא נרשם ביומן השינויים ולא מוצג בטפסים */
   internal?: boolean;
+  /** מוצג רק כשמעקב התשלומים פעיל */
+  track?: boolean;
   /** מוצג רק אם התנאי מתקיים */
   when?: (r: any) => boolean;
 }
@@ -56,7 +58,7 @@ export const META: Record<Table, { label: string; fields: Field[]; title: (r: an
     label: 'חוזה', title: r => r.name || `חוזה ${r.number ?? ''}`, fields: [
       f('number', 'מספר חוזה', 'text', { group: 'פרטי החוזה' }), f('name', 'שם החוזה', 'text', { group: 'פרטי החוזה' }), f('type', 'סוג ההתקשרות', 'select', { options: CONTRACT_TYPES, group: 'פרטי החוזה' }),
       f('start', 'תאריך תחילה', 'date', { required: true, group: 'תקופה' }), f('end', 'תאריך סיום', 'date', { required: true, group: 'תקופה' }),
-      f('monthly', 'סכום חודשי / שכר', 'money', { group: 'תנאים ושכר' }), f('payDay', 'יום תשלום בחודש', 'int', { group: 'תנאים ושכר', hint: '1–31, ברירת מחדל 10' }), f('settledUntil', 'התשלומים שולמו עד', 'date', { group: 'תנאים ושכר', hint: 'מה שמועדו עד התאריך הזה נחשב כשולם ולא יסומן באיחור' }),
+      f('monthly', 'סכום חודשי / שכר', 'money', { group: 'תנאים ושכר' }), f('payDay', 'יום תשלום בחודש', 'int', { track: true, group: 'תנאים ושכר', hint: '1–31, ברירת מחדל 10' }), f('settledUntil', 'התשלומים שולמו עד', 'date', { track: true, group: 'תנאים ושכר', hint: 'מה שמועדו עד התאריך הזה נחשב כשולם ולא יסומן באיחור' }),
       f('hasOption', 'קיימת אופציה להארכה', 'bool', { group: 'אופציה והודעה מוקדמת' }),
       f('optionsTotal', 'מספר אופציות', 'int', { group: 'אופציה והודעה מוקדמת', when: hasOption }), f('optionsLeft', 'אופציות שנותרו', 'int', { group: 'אופציה והודעה מוקדמת', when: hasOption }),
       f('optionMonths', 'משך כל הארכה (חודשים)', 'int', { group: 'אופציה והודעה מוקדמת', when: hasOption }), f('optionDeadline', 'מועד אחרון למימוש האופציה', 'date', { group: 'אופציה והודעה מוקדמת', when: hasOption }),
@@ -79,8 +81,8 @@ export const META: Record<Table, { label: string; fields: Field[]; title: (r: an
   charge: {
     label: 'קטגוריה בכרטיס', title: () => '', fields: [
       f('personId', 'עובד / קבלן', 'ref', { ref: 'person', internal: true }), f('categoryId', 'קטגוריה', 'ref', { ref: 'category', required: true }),
-      f('amount', 'סכום לתשלום', 'money'), f('freq', 'תדירות', 'select', { options: FREQS }), f('start', 'תאריך תחילה / תשלום ראשון', 'date'), f('end', 'תאריך סיום', 'date', { hint: 'ריק = עד סוף החוזה' }), f('settledUntil', 'התשלומים שולמו עד', 'date', { hint: 'מה שמועדו עד התאריך הזה נחשב כשולם ולא יסומן באיחור' }),
-      f('method', 'אמצעי תשלום', 'select', { options: METHODS }), f('remindDays', 'תזכורת: כמה ימים מראש', 'text', { hint: 'למשל 14, 7, 1. ריק = לפי ההגדרות הכלליות' }), f('remindTime', 'שעת התזכורת', 'time'), f('remindOff', 'ללא תזכורות', 'bool'),
+      f('amount', 'סכום', 'money'), f('freq', 'תדירות', 'select', { options: FREQS }), f('start', 'תאריך תחילה', 'date'), f('end', 'תאריך סיום', 'date', { hint: 'ריק = עד סוף החוזה' }), f('settledUntil', 'התשלומים שולמו עד', 'date', { track: true, hint: 'מה שמועדו עד התאריך הזה נחשב כשולם ולא יסומן באיחור' }),
+      f('method', 'אמצעי תשלום', 'select', { options: METHODS, track: true }), f('remindDays', 'תזכורת: כמה ימים מראש', 'text', { track: true, hint: 'למשל 14, 7, 1. ריק = לפי ההגדרות הכלליות' }), f('remindTime', 'שעת התזכורת', 'time', { track: true }), f('remindOff', 'ללא תזכורות', 'bool', { track: true }),
       f('notes', 'הערות', 'long', { wide: true }), f('hidden', 'מוסתרת', 'bool', { internal: true }), f('order', 'סדר', 'int', { internal: true }), f('custom', 'שדות נוספים', 'json', { internal: true }),
     ],
   },
@@ -114,7 +116,7 @@ export const META: Record<Table, { label: string; fields: Field[]; title: (r: an
   scenario: { label: 'תרחיש', title: r => r.name, fields: [f('name', 'שם התרחיש', 'text', { required: true }), f('personId', 'עובד', 'ref', { ref: 'person', internal: true }), f('data', 'נתונים', 'json', { internal: true }), f('at', 'נוצר', 'json', { internal: true })] },
   alert: { label: 'התראה', title: () => 'התראה', fields: [f('handled', 'טופלה', 'json', { internal: true }), f('snooze', 'נדחתה ל', 'date', { internal: true })] },
   fieldDef: { label: 'שדה מותאם', title: r => r.label, fields: [f('label', 'שם השדה', 'text', { required: true }), f('type', 'סוג', 'select', { options: CUSTOM_TYPES }), f('entity', 'שייך ל', 'json', { internal: true }), f('categoryId', 'קטגוריה', 'json', { internal: true })] },
-  settings: { label: 'הגדרות', title: () => 'הגדרות', fields: [f('systemName', 'שם המערכת'), f('logo', 'לוגו המערכת', 'image'), f('alerts', 'הגדרות התראות', 'json', { internal: true }), f('home', 'מסך הבית', 'json', { internal: true }), f('seeded', 'אותחל', 'json', { internal: true })] },
+  settings: { label: 'הגדרות', title: () => 'הגדרות', fields: [f('systemName', 'שם המערכת'), f('logo', 'לוגו המערכת', 'image'), f('alerts', 'הגדרות התראות', 'json', { internal: true }), f('home', 'מסך הבית', 'json', { internal: true }), f('track', 'מעקב תשלומים', 'bool', { internal: true }), f('seeded', 'אותחל', 'json', { internal: true })] },
   device: { label: 'מכשיר', title: r => r.name, fields: [f('name', 'שם המכשיר'), f('kind', 'סוג', 'json', { internal: true }), f('addrs', 'כתובות', 'json', { internal: true }), f('seen', 'נראה לאחרונה', 'json', { internal: true })] },
   log: { label: 'רישום', title: () => '', fields: [] },
 };

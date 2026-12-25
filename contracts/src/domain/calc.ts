@@ -94,13 +94,15 @@ export function chargeDates(d: Data, ch: Rec, until: ISO): { id: string; due: IS
  * כל התשלומים עד תאריך נתון. המועדים מחושבים מהגדרת החיוב, ורק מה שהמשתמש סימן נשמר.
  * לכל מועד מזהה קבוע (חיוב + חודש), ולכן אותו תשלום לא יכול להיספר פעמיים גם אם סומן בשני מכשירים.
  */
+/** מעקב מי שולם ומה באיחור. כבוי כברירת מחדל: המערכת מציגה עלויות בלבד. */
+export const tracking = (d: Data) => !!d.get('settings', 'settings')?.track;
 export function allPayments(d: Data, until: ISO, now = today()): Pay[] {
-  const out: Pay[] = [], saved = new Map(d.list('payment').map(p => [p.id, p])), used = new Set<string>();
+  const out: Pay[] = [], saved = new Map(tracking(d) ? d.list('payment').map(p => [p.id, p]) : []), track = tracking(d), used = new Set<string>();
   const push = (id: string, base: Omit<Pay, 'id' | 'status'>, limit?: ISO, settled?: ISO) => {
     const rec = saved.get(id);
     used.add(id);
     if (limit && base.due > limit && rec?.status !== 'paid') return;
-    const status: PayStatus = rec?.status === 'paid' ? 'paid' : rec?.status === 'skipped' ? 'skipped' : !rec && settled && isISO(settled) && base.due <= settled ? 'paid' : base.due < now ? 'late' : 'open';
+    const status: PayStatus = !track ? 'open' : rec?.status === 'paid' ? 'paid' : rec?.status === 'skipped' ? 'skipped' : !rec && settled && isISO(settled) && base.due <= settled ? 'paid' : base.due < now ? 'late' : 'open';
     const paid = status === 'paid', auto = paid && !rec; // auto: כוסה ב"שולמו עד", בלי רישום נפרד
     out.push({ ...base, id, status, rec, amount: paid && rec?.amount != null ? num(rec.amount) : base.amount, paidDate: auto ? base.due : paid ? rec!.paidDate : undefined, paidAmount: paid ? num(rec?.paidAmount ?? rec?.amount ?? base.amount) : undefined });
   };

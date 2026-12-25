@@ -1,5 +1,5 @@
 import { DECISIONS, FREQS, META, METHODS, PERSON_KINDS, CONTRACT_TYPES, optLabel } from '../domain/schema';
-import { STATUS_LABEL, PAY_LABEL, chargeMonthly, contractTotal, contractsOf, effectiveEnd, payValue, personMonthly, sumPay, type Pay } from '../domain/calc';
+import { tracking, STATUS_LABEL, PAY_LABEL, chargeMonthly, contractTotal, contractsOf, effectiveEnd, payValue, personMonthly, sumPay, type Pay } from '../domain/calc';
 import { addDays, addMonthKey, durationText, fmtDate, fmtDateTime, monthEnd, monthLabel, monthRange, today } from '../domain/dates';
 import { ils, num, pct, r2 } from '../domain/money';
 import { allContracts, current, inRange, payments, type CRow } from '../domain/stats';
@@ -11,7 +11,7 @@ type Kind = 'text' | 'money' | 'date' | 'int';
 export interface Column { key: string; label: string; kind?: Kind; off?: boolean; sum?: boolean }
 export interface Report { title: string; sub: string; columns: Column[]; rows: Record<string, any>[]; kpis?: [string, string][] }
 export interface ReportOpts { from: string; to: string; companyId?: string; personId?: string; days: number }
-export interface ReportDef { id: string; label: string; desc: string; period?: 'month' | 'year' | 'days'; build: (s: Store, o: ReportOpts) => Report }
+export interface ReportDef { track?: boolean; id: string; label: string; desc: string; period?: 'month' | 'year' | 'days'; build: (s: Store, o: ReportOpts) => Report }
 
 const contractCols: Column[] = [
   { key: 'name', label: 'שם' }, { key: 'company', label: 'חברה' }, { key: 'number', label: 'מספר חוזה' }, { key: 'cname', label: 'שם החוזה', off: true }, { key: 'type', label: 'סוג התקשרות', off: true }, { key: 'status', label: 'סטטוס' }, { key: 'start', label: 'תחילה', kind: 'date' }, { key: 'end', label: 'סיום', kind: 'date' }, { key: 'left', label: 'ימים שנותרו', kind: 'int' },
@@ -19,6 +19,7 @@ const contractCols: Column[] = [
 ];
 const contractRow = (s: Store, r: CRow) => ({ name: r.p.name, company: r.co?.name ?? '', number: r.c.number, cname: r.c.name, type: optLabel(CONTRACT_TYPES, r.c.type), status: STATUS_LABEL[r.status], start: r.c.start, end: r.c.end, left: ['closed', 'renewed'].includes(r.status) ? null : r.left, monthly: num(r.c.monthly), allin: personMonthly(s, r.p.id).total, total: contractTotal(r.c), options: r.c.hasOption ? num(r.c.optionsLeft) : 0, optionDeadline: r.c.optionDeadline, decision: optLabel(DECISIONS, r.c.decision ?? 'unchecked'), phone: r.p.phone, notes: r.c.notes });
 const payCols: Column[] = [{ key: 'due', label: 'מועד', kind: 'date' }, { key: 'name', label: 'שם' }, { key: 'company', label: 'חברה' }, { key: 'category', label: 'קטגוריה' }, { key: 'planned', label: 'מתוכנן', kind: 'money', sum: true }, { key: 'paid', label: 'שולם', kind: 'money', sum: true }, { key: 'status', label: 'סטטוס' }, { key: 'paidDate', label: 'תאריך תשלום', kind: 'date' }, { key: 'method', label: 'אמצעי תשלום', off: true }, { key: 'ref', label: 'אסמכתה', off: true }, { key: 'notes', label: 'הערות', off: true }];
+const colsOf = (s: Store) => (tracking(s) ? payCols : payCols.filter(c => ['due', 'name', 'company', 'category', 'planned'].includes(c.key)).map(c => (c.key === 'planned' ? { ...c, label: 'סכום' } : c)));
 const payRow = (s: Store, p: Pay) => ({ due: p.due, name: s.get('person', p.personId)?.name, company: s.get('company', p.companyId)?.name ?? '', category: categoryName(s, p.categoryId), planned: p.amount, paid: p.status === 'paid' ? payValue(p) : 0, status: PAY_LABEL[p.status], paidDate: p.paidDate, method: optLabel(METHODS, p.rec?.method), ref: p.rec?.ref, notes: p.rec?.notes });
 const match = (o: ReportOpts) => (x: { personId?: string; companyId?: string }) => (!o.personId || x.personId === o.personId) && (!o.companyId || x.companyId === o.companyId);
 const cm = (o: ReportOpts) => (r: CRow) => match(o)({ personId: r.p.id, companyId: r.p.companyId });
@@ -27,13 +28,13 @@ const period = (o: ReportOpts) => `${fmtDate(o.from)} – ${fmtDate(o.to)}`;
 export const REPORTS: ReportDef[] = [
   { id: 'ending', label: 'חוזים לקראת סיום', desc: 'חוזים שמסתיימים בקרוב או שפג תוקפם', period: 'days', build: (s, o) => { const rows = current(s).filter(cm(o)).filter(r => (r.c.state ?? 'active') === 'active' && r.left <= o.days).sort((a, b) => a.left - b.left); return { title: 'חוזים לקראת סיום', sub: `עד ${o.days} ימים קדימה, כולל חוזים שפג תוקפם וטרם טופלו`, columns: contractCols, rows: rows.map(r => contractRow(s, r)), kpis: [['חוזים בדוח', String(rows.length)], ['פג תוקפם', String(rows.filter(r => r.left < 0).length)], ['היקף חודשי', ils(rows.reduce((a, r) => a + num(r.c.monthly), 0))]] }; } },
   { id: 'contracts', label: 'כל החוזים', desc: 'רשימת החוזים הנוכחיים והקודמים', build: (s, o) => { const rows = allContracts(s).filter(cm(o)).sort((a, b) => (a.c.end < b.c.end ? 1 : -1)); return { title: 'רשימת חוזים', sub: `${rows.length} חוזים`, columns: contractCols, rows: rows.map(r => contractRow(s, r)) }; } },
-  { id: 'monthly', label: 'הוצאות חודשי', desc: 'כל התשלומים בחודש שנבחר', period: 'month', build: (s, o) => payReport(s, o, 'דוח הוצאות חודשי', monthLabel(o.from.slice(0, 7))) },
+  { id: 'monthly', label: 'הוצאות חודשי', desc: 'כל העלויות בחודש שנבחר', period: 'month', build: (s, o) => payReport(s, o, 'דוח הוצאות חודשי', monthLabel(o.from.slice(0, 7))) },
   { id: 'annual', label: 'הוצאות שנתי', desc: 'סיכום לפי חודש וקטגוריה', period: 'year', build: (s, o) => {
     const ps = inRange(payments(s), o.from, o.to).filter(match(o)), cats = [...new Set(ps.map(p => p.categoryId))];
     const rows = monthRange(o.from.slice(0, 7), o.to.slice(0, 7)).map(k => { const m = ps.filter(p => p.due.startsWith(k)), r: Record<string, any> = { month: monthLabel(k) }; cats.forEach(c => { r[c] = sumPay(m.filter(p => p.categoryId === c)); }); r.total = sumPay(m); r.paid = sumPay(m.filter(p => p.status === 'paid')); return r; });
-    return { title: `דוח הוצאות שנתי ${o.from.slice(0, 4)}`, sub: period(o), columns: [{ key: 'month', label: 'חודש' }, ...cats.map(c => ({ key: c, label: categoryName(s, c), kind: 'money' as const, sum: true })), { key: 'total', label: 'סך הכול', kind: 'money', sum: true }, { key: 'paid', label: 'מתוכו שולם', kind: 'money', sum: true }], rows, kpis: [['סך ההוצאות', ils(sumPay(ps))], ['שולם', ils(sumPay(ps.filter(p => p.status === 'paid')))], ['ממוצע לחודש', ils(r2(sumPay(ps) / rows.length))]] };
+    return { title: `דוח הוצאות שנתי ${o.from.slice(0, 4)}`, sub: period(o), columns: [{ key: 'month', label: 'חודש' }, ...cats.map(c => ({ key: c, label: categoryName(s, c), kind: 'money' as const, sum: true })), { key: 'total', label: 'סך הכול', kind: 'money', sum: true }, ...(tracking(s) ? [{ key: 'paid', label: 'מתוכו שולם', kind: 'money' as const, sum: true }] : [])], rows, kpis: [['סך ההוצאות', ils(sumPay(ps))], ...(tracking(s) ? [['שולם', ils(sumPay(ps.filter(p => p.status === 'paid')))] as [string, string]] : []), ['ממוצע לחודש', ils(r2(sumPay(ps) / rows.length))]] };
   } },
-  { id: 'unpaid', label: 'תשלומים שטרם שולמו', desc: 'איחורים ותשלומים פתוחים', period: 'days', build: (s, o) => { const ps = payments(s).filter(p => (p.status === 'late' || (p.status === 'open' && p.due <= addDays(today(), o.days))) && !s.get('person', p.personId)?.archivedAt).filter(match(o)), late = ps.filter(p => p.status === 'late'); return { title: 'תשלומים שטרם שולמו', sub: `איחורים ותשלומים ב־${o.days} הימים הקרובים`, columns: payCols.filter(c => !['paid', 'paidDate', 'ref'].includes(c.key)), rows: ps.map(p => payRow(s, p)), kpis: [['באיחור', `${ils(sumPay(late))} (${late.length})`], ['קרובים', ils(sumPay(ps.filter(p => p.status === 'open')))], ['סך הכול', ils(sumPay(ps))]] }; } },
+  { track: true, id: 'unpaid', label: 'תשלומים שטרם שולמו', desc: 'איחורים ותשלומים פתוחים', period: 'days', build: (s, o) => { const ps = payments(s).filter(p => (p.status === 'late' || (p.status === 'open' && p.due <= addDays(today(), o.days))) && !s.get('person', p.personId)?.archivedAt).filter(match(o)), late = ps.filter(p => p.status === 'late'); return { title: 'תשלומים שטרם שולמו', sub: `איחורים ותשלומים ב־${o.days} הימים הקרובים`, columns: payCols.filter(c => !['paid', 'paidDate', 'ref'].includes(c.key)), rows: ps.map(p => payRow(s, p)), kpis: [['באיחור', `${ils(sumPay(late))} (${late.length})`], ['קרובים', ils(sumPay(ps.filter(p => p.status === 'open')))], ['סך הכול', ils(sumPay(ps))]] }; } },
   { id: 'renewals', label: 'השוואת תנאים לפני ואחרי חידוש', desc: 'כל חידוש מול החוזה שקדם לו, וגם הצעות פתוחות', build: (s, o) => {
     const rows: Record<string, any>[] = [];
     for (const r of allContracts(s).filter(cm(o))) {
@@ -44,11 +45,11 @@ export const REPORTS: ReportDef[] = [
     rows.sort((a, b) => (a.date < b.date ? 1 : -1));
     return { title: 'השוואת תנאים לפני ואחרי חידוש', sub: `${rows.length} השוואות`, columns: [{ key: 'name', label: 'שם' }, { key: 'company', label: 'חברה' }, { key: 'kind', label: 'סוג' }, { key: 'date', label: 'מתאריך', kind: 'date' }, { key: 'before', label: 'לפני', kind: 'money' }, { key: 'after', label: 'אחרי', kind: 'money' }, { key: 'diff', label: 'הפרש חודשי', kind: 'money' }, { key: 'yearly', label: 'הפרש שנתי', kind: 'money' }, { key: 'pct', label: 'שינוי' }, { key: 'terms1', label: 'תנאים קודמים' }, { key: 'terms2', label: 'תנאים חדשים' }], rows };
   } },
-  { id: 'payments', label: 'כל התשלומים בטווח', desc: 'פירוט מלא כולל אסמכתאות', period: 'year', build: (s, o) => payReport(s, o, 'פירוט תשלומים', period(o)) },
+  { track: true, id: 'payments', label: 'כל התשלומים בטווח', desc: 'פירוט מלא כולל אסמכתאות', period: 'year', build: (s, o) => payReport(s, o, 'פירוט תשלומים', period(o)) },
 ];
 function payReport(s: Store, o: ReportOpts, title: string, sub: string): Report {
   const ps = inRange(payments(s), o.from, o.to).filter(match(o)), paid = ps.filter(p => p.status === 'paid');
-  return { title, sub, columns: payCols, rows: ps.map(p => payRow(s, p)), kpis: [['סך הכול', ils(sumPay(ps))], ['שולם', ils(sumPay(paid))], ['טרם שולם', ils(sumPay(ps.filter(p => p.status !== 'paid')))]] };
+  return { title, sub, columns: colsOf(s), rows: ps.map(p => payRow(s, p)), kpis: [['סך הכול', ils(sumPay(ps))], ...(tracking(s) ? [['שולם', ils(sumPay(paid))], ['טרם שולם', ils(sumPay(ps.filter(p => p.status !== 'paid')))]] as [string, string][] : [])] };
 }
 
 const esc = (v: any) => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -83,14 +84,14 @@ export function reportHtml(s: Store, r: Report, cols = defaultCols(r), logo?: st
 /** כרטיס עובד מלא להדפסה */
 export function personHtml(s: Store, id: string, logo?: string): string {
   const p = s.get('person', id)!, cs = contractsOf(s, id), co = s.get('company', p.companyId), cost = personMonthly(s, id), ps = payments(s).filter(x => x.personId === id && x.due <= today()).reverse();
-  const dl = (t: 'person' | 'contract', r: any) => `<dl>${META[t].fields.filter(f => !f.internal && f.type !== 'image' && r[f.key] !== undefined && r[f.key] !== null && r[f.key] !== '' && (!f.when || f.when(r))).map(f => `<div class="${f.type === 'long' ? 'w' : ''}"><dt>${esc(f.label)}</dt><dd>${nl(s.show(t, f.key, r[f.key]))}</dd></div>`).join('')}${s.list('fieldDef').filter(d => d.entity === t && r.custom?.[d.id]).map(d => `<div><dt>${esc(d.label)}</dt><dd>${esc(customText(d, r.custom[d.id]))}</dd></div>`).join('')}</dl>`;
+  const dl = (t: 'person' | 'contract', r: any) => `<dl>${META[t].fields.filter(f => !f.internal && (!f.track || tracking(s)) && f.type !== 'image' && r[f.key] !== undefined && r[f.key] !== null && r[f.key] !== '' && (!f.when || f.when(r))).map(f => `<div class="${f.type === 'long' ? 'w' : ''}"><dt>${esc(f.label)}</dt><dd>${nl(s.show(t, f.key, r[f.key]))}</dd></div>`).join('')}${s.list('fieldDef').filter(d => d.entity === t && r.custom?.[d.id]).map(d => `<div><dt>${esc(d.label)}</dt><dd>${esc(customText(d, r.custom[d.id]))}</dd></div>`).join('')}</dl>`;
   const sec = (h: string, b: string) => `<h2>${h}</h2>${b}`, t = (cols: Column[], rows: any[]) => table(cols, rows, false, { title: '', sub: '', columns: cols, rows });
   const charges = s.list('charge').filter(c => c.personId === id && !c.hidden), notes = s.list('note').filter(n => n.personId === id).sort((a, b) => b.at - a.at), docs = s.list('doc').filter(d => d.personId === id), tasks = s.list('task').filter(x => x.personId === id);
   return page(s, p.name, [optLabel(PERSON_KINDS, p.kind), p.role, co?.name].filter(Boolean).join(' · '), [
-    `<div class="k"><div><span>עלות חודשית כוללת</span><b>${ils(cost.total)}</b></div><div><span>סיום החוזה</span><b>${cs[0] ? fmtDate((cs.find(c => c.state === 'active') ?? cs[0]).end) : '—'}</b></div><div><span>שולם עד היום</span><b>${ils(sumPay(ps.filter(x => x.status === 'paid')))}</b></div></div>`,
+    `<div class="k"><div><span>עלות חודשית כוללת</span><b>${ils(cost.total)}</b></div><div><span>סיום החוזה</span><b>${cs[0] ? fmtDate((cs.find(c => c.state === 'active') ?? cs[0]).end) : '—'}</b></div>${tracking(s) ? `<div><span>שולם עד היום</span><b>${ils(sumPay(ps.filter(x => x.status === 'paid')))}</b></div>` : `<div><span>עלות שנתית</span><b>${ils(cost.total * 12)}</b></div>`}</div>`,
     sec('פרטים אישיים', dl('person', p)), ...cs.map((c, i) => sec(i ? `חוזה קודם: ${esc(c.number || c.name || '')}` : 'פרטי החוזה', dl('contract', c) + `<p>משך: ${durationText(c.start, effectiveEnd(c))} · עלות כל התקופה: ${ils(contractTotal(c))}</p>`)),
     charges.length ? sec('קטגוריות', t([{ key: 'c', label: 'קטגוריה' }, { key: 'a', label: 'סכום', kind: 'money' }, { key: 'f', label: 'תדירות' }, { key: 'm', label: 'שווי חודשי', kind: 'money' }], charges.map(c => ({ c: categoryName(s, c.categoryId), a: num(c.amount), f: optLabel(FREQS, c.freq), m: r2(chargeMonthly(c)) })))) : '',
-    ps.length ? sec('תשלומים אחרונים', t(payCols.filter(c => ['due', 'category', 'planned', 'paid', 'status', 'paidDate', 'ref'].includes(c.key)), ps.slice(0, 40).map(x => payRow(s, x)))) : '',
+    tracking(s) && ps.length ? sec('תשלומים אחרונים', t(payCols.filter(c => ['due', 'category', 'planned', 'paid', 'status', 'paidDate', 'ref'].includes(c.key)), ps.slice(0, 40).map(x => payRow(s, x)))) : '',
     tasks.length ? sec('משימות', t([{ key: 'title', label: 'משימה' }, { key: 'due', label: 'יעד', kind: 'date' }, { key: 'st', label: 'סטטוס' }], tasks.map(x => ({ ...x, st: s.show('task', 'status', x.status) })))) : '',
     docs.length ? sec('מסמכים', t([{ key: 'name', label: 'מסמך' }, { key: 'k', label: 'סוג' }, { key: 'expiry', label: 'תפוגה', kind: 'date' }], docs.map(x => ({ ...x, k: s.show('doc', 'kind', x.kind) })))) : '',
     notes.length ? sec('יומן הערות', t([{ key: 'd', label: 'מועד' }, { key: 'k', label: 'סוג' }, { key: 'text', label: 'תוכן' }], notes.map(n => ({ d: fmtDateTime(n.at), k: s.show('note', 'kind', n.kind), text: n.text })))) : '',
@@ -102,12 +103,12 @@ export const customText = (d: any, v: any) => (v === null || v === undefined || 
 export function allSheets(s: Store): Sheet[] {
   const conv = (t: any, f: any, v: any): Cell => (v === null || v === undefined || v === '' ? '' : f.type === 'money' ? { money: num(v) } : f.type === 'date' ? { date: v } : f.type === 'int' ? num(v) : s.show(t, f.key, v));
   const simple = (t: 'company' | 'person' | 'contract' | 'charge' | 'task' | 'doc' | 'note' | 'reminder', name: string, lead: [string, (r: any) => Cell][] = []): Sheet => {
-    const fs = META[t].fields.filter(f => (!f.internal || ['state', 'closedAt', 'archivedAt'].includes(f.key)) && f.type !== 'image'), defs = s.list('fieldDef').filter(d => d.entity === t);
+    const fs = META[t].fields.filter(f => (!f.internal || ['state', 'closedAt', 'archivedAt'].includes(f.key)) && (!f.track || tracking(s)) && f.type !== 'image'), defs = s.list('fieldDef').filter(d => d.entity === t);
     return { name, rows: [[...lead.map(l => l[0]), ...fs.map(f => f.label), ...defs.map(d => d.label)], ...s.list(t).map(r => [...lead.map(l => l[1](r)), ...fs.map(f => conv(t, f, r[f.key])), ...defs.map(d => customText(d, r.custom?.[d.id]).replace(/[\u2066-\u2069]/g, ''))])] };
   };
   const who: [string, (r: any) => Cell] = ['עובד / קבלן', r => s.get('person', r.personId)?.name ?? ''];
   return [simple('person', 'עובדים וקבלנים'), simple('company', 'חברות'), simple('contract', 'חוזים', [who]), simple('charge', 'קטגוריות בכרטיסים', [who]),
-    { name: 'תשלומים', rows: [payCols.map(c => c.label), ...payments(s).filter(p => p.due <= monthEnd(addMonthKey(today().slice(0, 7), 12))).map(p => { const r: any = payRow(s, p); return payCols.map((c): Cell => (r[c.key] ? (c.kind === 'money' ? { money: r[c.key] } : c.kind === 'date' ? { date: r[c.key] } : r[c.key]) : '')); })] },
+    { name: tracking(s) ? 'תשלומים' : 'עלויות', rows: [colsOf(s).map(c => c.label), ...payments(s).filter(p => p.due <= monthEnd(addMonthKey(today().slice(0, 7), 12))).map(p => { const r: any = payRow(s, p); return colsOf(s).map((c): Cell => (r[c.key] ? (c.kind === 'money' ? { money: r[c.key] } : c.kind === 'date' ? { date: r[c.key] } : r[c.key]) : '')); })] },
     simple('task', 'משימות'), simple('note', 'הערות', [who, ['מועד', r => fmtDateTime(r.at)]]), simple('reminder', 'תזכורות'), simple('doc', 'מסמכים'),
     { name: 'היסטוריית שינויים', rows: [['מועד', 'סוג', 'רשומה', 'פעולה', 'שדה', 'ערך קודם', 'ערך חדש'], ...s.list('log').sort((a, b) => b.at - a.at).map(l => [fmtDateTime(l.at), META[l.entity as 'person']?.label ?? '', l.name, l.action, l.field ?? '', plain(l.old), plain(l.new)])] }];
 }

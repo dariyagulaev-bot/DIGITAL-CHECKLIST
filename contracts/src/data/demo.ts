@@ -53,11 +53,13 @@ export function seedDemo(s: Store) {
   s.put('charge', 'ch3-1', { start: addMonths(addDays(now, 6), -11), end: addDays(now, 25) }, { silent: true });
 
   // תשלומים: כל מה שעבר שולם, חוץ מכמה איחורים. חלק שולמו בסכום שונה מהמתוכנן.
+  s.put('settings', 'settings', { track: true }, { silent: true }); // רק כדי לבנות היסטוריה, למי שיפעילו את המעקב
   const late = new Set<string>(), all = allPayments(s, now, now).filter(p => p.status === 'late');
   for (const p of [...all].reverse()) if (['p2', 'p5', 'p3', 'p11'].includes(p.personId) && late.size < 5 && ![...late].some(x => x.split(':')[0] === p.chargeId)) late.add(p.id);
   let i = 0; const pay: [Table, string, Patch][] = [];
   for (const p of all) { if (late.has(p.id)) continue; i++; const d = addDays(p.due, i % 4); pay.push(['payment', p.id, { chargeId: p.chargeId, contractId: p.contractId, personId: p.personId, categoryId: p.categoryId, due: p.due, amount: p.amount, status: 'paid', paidDate: d > now ? now : d, paidAmount: i % 11 === 0 ? Math.round(p.amount * 1.05) : p.amount, method: 'transfer', ref: String(480000 + i) }]); }
   s.tx(pay, { silent: true });
+  s.put('settings', 'settings', { track: false }, { silent: true });
   const soon = allPayments(s, addDays(now, 5), now).find(p => p.status === 'open'); if (soon) setPaid(s, soon, { ref: '990001' });
 
   s.tx([
@@ -70,7 +72,7 @@ export function seedDemo(s: Store) {
     ['note', 'n2', { personId: 'p1', kind: 'meeting', text: 'פגישת סיכום רבעון. שביעות רצון גבוהה מאיכות העבודה ומהעמידה בזמנים.', at: Date.now() - 20 * 864e5 }],
     ['note', 'n3', { personId: 'p2', kind: 'summary', text: 'הוסכם עקרונית על 15,000 ₪ לחודש. ממתין לנוסח סופי.', at: Date.now() - 2 * 864e5 }],
     ['reminder', 'r1', { title: 'להתקשר לסוכן הביטוח', date: addDays(now, 2), time: '11:30', personId: 'p3', repeat: '' }],
-    ['reminder', 'r2', { title: 'בדיקת דוח תשלומים חודשי', date: addDays(now, -5), time: '08:45', repeat: 'monthly' }],
+    ['reminder', 'r2', { title: 'בדיקת דוח עלויות חודשי', date: addDays(now, -5), time: '08:45', repeat: 'monthly' }],
     ['scenario', 's1', { name: 'העלאה מתונה 4%', personId: 'p1', at: Date.now() - 864e5, data: { proposedFee: 19240, months: 12, lines: {} } }],
     ['scenario', 's2', { name: 'העלאה 7% עם הנחה בדמי ניהול', personId: 'p1', at: Date.now(), data: { proposedFee: 19795, months: 24, lines: { 'ch1-0': 750 } } }],
   ], { silent: true });

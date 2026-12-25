@@ -1,5 +1,5 @@
 import { addDays, addMonths, diffDays, fmtDate, isISO, parts, relDays, today, type ISO } from './dates';
-import { allPayments, currentContract, type Data, type Rec } from './calc';
+import { allPayments, tracking, currentContract, type Data, type Rec } from './calc';
 import { ils, num } from './money';
 
 export const ALERT_TYPES = [
@@ -7,6 +7,8 @@ export const ALERT_TYPES = [
   ['payment', 'תשלומים קרובים'], ['overdue', 'תשלומים באיחור'], ['insurance', 'פקיעת ביטוח / קטגוריה'], ['doc', 'מסמכים שתוקפם עומד לפוג'], ['task', 'משימות'], ['reminder', 'תזכורות אישיות'],
 ] as const;
 export type AlertType = (typeof ALERT_TYPES)[number][0];
+/** סוגי ההתראות שרלוונטיים עכשיו: בלי מעקב תשלומים אין התראות על תשלומים */
+export const alertTypes = (d: Data) => ALERT_TYPES.filter(([k]) => tracking(d) || (k !== 'payment' && k !== 'overdue'));
 export interface TypeRule { on: boolean; days: number[]; /** חזרה כל X ימים אחרי המועד; 0 = ללא */ repeat: number; time?: string }
 export interface AlertSettings { time: string; hideSensitive: boolean; types: Record<AlertType, TypeRule> }
 export const DEFAULT_ALERTS: AlertSettings = {
@@ -89,7 +91,7 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
   }
 
   const name = (id: string) => (id === 'fee' ? 'תשלום התקשרות' : d.get('category', id)?.name ?? 'תשלום');
-  for (const p of allPayments(d, addDays(now, Math.min(horizon, 120)), now)) {
+  if (tracking(d)) for (const p of allPayments(d, addDays(now, Math.min(horizon, 120)), now)) {
     if (p.status === 'paid' || p.status === 'skipped') continue;
     const person = d.get('person', p.personId)!;
     if (person.archivedAt) continue;
