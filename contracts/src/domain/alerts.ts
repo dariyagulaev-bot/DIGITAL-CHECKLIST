@@ -124,7 +124,7 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
     if (isISO(t.remindDate)) add({ ...base, key: `task:${t.id}:r:${t.remindDate}`, sev: 'warning', date: t.remindDate, time: t.remindTime || o.time, target: t.due || t.remindDate, title: 'תזכורת למשימה', body: `${t.title}${of}` });
     if (!isISO(t.due)) continue;
     const due: ISO = t.due;
-    milestones(due, o.days, n => add({ ...base, key: `task:${t.id}:${due}:${n}`, sev: t.priority === 'urgent' ? 'critical' : 'warning', date: addDays(due, -n), time: o.time, target: due, title: n === 0 ? 'משימה להיום' : 'משימה קרובה', body: `${t.title}${of} – תאריך יעד ${fmtDate(due)}.` }));
+    milestones(`task:${t.id}`, due, o.days, (n, m, key) => add({ ...base, key, sev: t.priority === 'urgent' ? 'critical' : 'warning', date: addDays(due, -n), time: o.time, target: due, title: m === 0 ? 'משימה להיום' : 'משימה קרובה', body: `${t.title}${of} – תאריך יעד ${fmtDate(due)}.` }));
     repeats(due, o.repeat, (at, i) => add({ ...base, key: `task:${t.id}:${due}:x${i}`, sev: 'critical', date: at, time: o.time, target: due, title: 'משימה שטרם בוצעה', body: `${t.title}${of} – היעד היה ${fmtDate(due)}.` }));
   }
   if (S.types.reminder.on) for (const r of d.list('reminder')) {
