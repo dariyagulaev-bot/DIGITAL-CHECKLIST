@@ -1,0 +1,92 @@
+name: Hozit (contracts)
+# בונה ובודק את מערכת ניהול החוזים: מתקין Windows ו־APK. הקבצים המוכנים נמצאים ב־Artifacts של כל הרצה.
+on:
+  push:
+    paths: ['contracts/**', '.github/workflows/contracts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: contracts
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: contracts/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build && npm run build:demo && npm run build:electron
+      - run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium-headless-shell
+      - run: node tests/e2e/browser.cjs demo
+      - run: node tests/e2e/browser.cjs real
+      - run: npx wrangler deploy --dry-run --outdir /tmp/worker
+        env: { WRANGLER_SEND_METRICS: 'false' }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: contracts/package-lock.json }
+      - run: npm ci
+      - run: npm run dist:win
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with: { name: hozit-windows, path: contracts/release/Hozit-Setup-*.exe, if-no-files-found: error }
+      # התקנה אמיתית של הקובץ שנבנה, ואז הפעלה ובדיקה של התוכנה המותקנת
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem release/Hozit-Setup-*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Hozit\Hozit.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter *.exe | Select-Object FullName; throw 'not installed' }
+          "HOZIT_EXE=$exe" >> $env:GITHUB_ENV
+      - run: npm i --no-save playwright@1.63.0
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - shell: bash
+        run: mkdir -p test-results && SHOT=test-results/windows.png node tests/e2e/electron.cjs "$HOZIT_EXE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-results, path: contracts/test-results, if-no-files-found: ignore }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: contracts/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build && npm run build:electron
+      - name: Signing key (optional)
+        env: { KEY: '${{ secrets.HOZIT_KEYSTORE_BASE64 }}' }
+        run: if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/hozit.jks"; echo "HOZIT_KEYSTORE=$RUNNER_TEMP/hozit.jks" >> "$GITHUB_ENV"; fi
+      - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+        env: { HOZIT_KEYSTORE_PASSWORD: '${{ secrets.HOZIT_KEYSTORE_PASSWORD }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: hozit-android, path: contracts/android/app/build/outputs/apk/release/*.apk, if-no-files-found: error }
+      - run: npx cap sync android && cd android && ./gradlew --no-daemon assembleDebug
+        env: { HOZIT_DEBUG: '1' }
+      - run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium-headless-shell
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: contracts
+          script: node tests/e2e/android.cjs android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-results, path: contracts/test-results, if-no-files-found: ignore }

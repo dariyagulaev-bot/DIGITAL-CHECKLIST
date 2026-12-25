@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">חוזית</string>
+    <string name="title_activity_main">חוזית</string>
+    <string name="package_name">app.hozit.contracts</string>
+    <string name="custom_url_scheme">app.hozit.contracts</string>
+</resources>

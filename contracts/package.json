@@ -1,0 +1,95 @@
+{
+  "name": "hozit-contracts",
+  "productName": "Hozit",
+  "description": "חוזית: ניהול חוזים, קבלנים, תשלומים והתראות",
+  "author": "Hozit",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "build:demo": "vite build --mode demo",
+    "build:electron": "node electron/build.mjs",
+    "desktop": "npm run build && npm run build:electron && electron .",
+    "dist:win": "npm run build && npm run build:electron && electron-builder --win --publish never",
+    "android:sync": "npm run build && cap sync android",
+    "server": "node electron/build.mjs && node dist-electron/server.cjs"
+  },
+  "build": {
+    "appId": "app.hozit.contracts",
+    "productName": "Hozit",
+    "artifactName": "Hozit-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "electron/assets"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/main.cjs",
+      "dist-electron/preload.cjs",
+      "electron/assets/**",
+      "!node_modules/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "electron/assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "חוזית",
+      "language": "1037",
+      "installerLanguages": [
+        "he_IL",
+        "en_US"
+      ]
+    }
+  },
+  "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
+    "@fontsource-variable/heebo": "^5.3.1",
+    "fflate": "^0.8.4",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

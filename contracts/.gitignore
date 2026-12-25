@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-demo
+dist-electron
+release
+*.keystore
+*.jks
+test-results

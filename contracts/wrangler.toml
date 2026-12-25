@@ -1,0 +1,13 @@
+# שרת סנכרון אישי בענן (לא חובה). הוראות: docs/SYNC.md
+name = "hozit-sync"
+main = "server/worker.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "VaultDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VaultDO"]
