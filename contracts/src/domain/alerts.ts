@@ -48,12 +48,16 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
     const snoozed = isISO(st?.snooze) && st!.snooze > a.date ? (st!.snooze as ISO) : undefined;
     out.push({ ...a, handled: !!st?.handled, snoozed, date: snoozed ?? a.date });
   };
-  /** מוסיף התראה לכל נקודת זמן לפני המועד; מהעבר נשמרת רק האחרונה שכבר הגיעה. */
-  const milestones = (target: ISO, days: number[], make: (n: number) => void) => {
+  /**
+   * מוסיף התראה לכל נקודת זמן לפני המועד; מהעבר נשמרת רק האחרונה שכבר הגיעה.
+   * n = הנקודה שנקבעה (30 יום מראש), m = כמה ימים באמת נותרים ביום שבו ההתראה נקראת.
+   */
+  const milestones = (prefix: string, target: ISO, days: number[], make: (n: number, m: number, key: string) => void) => {
     const left = diffDays(now, target), sorted = [...days].sort((a, b) => b - a);
+    const emit = (n: number) => { const key = `${prefix}:${target}:${n}`, z = d.get('alert', key)?.snooze, at = [now, addDays(target, -n), isISO(z) ? z as ISO : ''].sort().pop() as ISO; make(n, diffDays(at, target), key); };
     const reached = sorted.filter(n => n >= left);
-    if (left >= 0 && reached.length) make(reached[reached.length - 1]);
-    for (const n of sorted) if (n < left && left - n <= horizon) make(n);
+    if (left >= 0 && reached.length) emit(reached[reached.length - 1]);
+    for (const n of sorted) if (n < left && left - n <= horizon) emit(n);
   };
   /** אחרי המועד: חזרה כל `every` ימים, עם מפתח חדש לכל סבב כך ש"טופלה" משתיק רק את הסבב הנוכחי. */
   const repeats = (target: ISO, every: number, make: (at: ISO, i: number) => void) => {
@@ -71,17 +75,17 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
     const route = { name: 'person', id: person.id, tab: 'renewal' };
     const declined = c.decision === 'declined';
     const cc = cfg('contract', person);
-    if (cc) milestones(c.end, cc.days, n => add({
-      key: `contract:${c.id}:${c.end}:${n}`, type: 'contract', sev: sevFor(n), date: addDays(c.end, -n), time: cc.time, target: c.end, personId: person.id, route,
-      title: n === 0 ? 'החוזה מסתיים היום' : n === 1 ? 'החוזה מסתיים מחר' : 'תזכורת לסיום חוזה',
-      body: [`החוזה של ${who} מסתיים ${relDays(n)}, בתאריך ${fmtDate(c.end).replaceAll('/', '.')}.`, declined ? 'הוחלט שלא להאריך: יש להיערך לסגירה.' : c.hasOption ? optText(num(c.optionsLeft)) : '', declined ? '' : CONTRACT_HINT[n] ?? '', declined || n > 30 ? '' : 'יש לבחון חידוש חוזה ועדכון תנאים.'].filter(Boolean).join('\n'),
+    if (cc) milestones(`contract:${c.id}`, c.end, cc.days, (n, m, key) => add({
+      key, type: 'contract', sev: sevFor(m), date: addDays(c.end, -n), time: cc.time, target: c.end, personId: person.id, route,
+      title: m === 0 ? 'החוזה מסתיים היום' : m === 1 ? 'החוזה מסתיים מחר' : 'תזכורת לסיום חוזה',
+      body: [`החוזה של ${who} ${m < 0 ? 'הסתיים' : 'מסתיים'} ${relDays(m)}, בתאריך ${fmtDate(c.end).replaceAll('/', '.')}.`, declined ? 'הוחלט שלא להאריך: יש להיערך לסגירה.' : c.hasOption ? optText(num(c.optionsLeft)) : '', declined ? '' : CONTRACT_HINT[n] ?? '', declined || m > 30 ? '' : 'יש לבחון חידוש חוזה ועדכון תנאים.'].filter(Boolean).join('\n'),
     }));
     const ex = cfg('expired', person);
     if (ex) repeats(c.end, ex.repeat, (at, i) => add({ key: `expired:${c.id}:${c.end}:${i}`, type: 'expired', sev: 'critical', date: at, time: ex.time, target: c.end, personId: person.id, route, title: 'חוזה שפג תוקפו וטרם טופל', body: `החוזה של ${who} הסתיים בתאריך ${fmtDate(c.end)}. יש לחדש אותו או לסגור אותו.` }));
     const op = cfg('option', person);
-    if (op && !declined && c.hasOption && num(c.optionsLeft) > 0 && isISO(c.optionDeadline)) milestones(c.optionDeadline, op.days, n => add({ key: `option:${c.id}:${c.optionDeadline}:${n}`, type: 'option', sev: sevFor(n), date: addDays(c.optionDeadline, -n), time: op.time, target: c.optionDeadline, personId: person.id, route, title: 'מועד אחרון למימוש אופציה', body: `המועד האחרון למימוש האופציה של ${who} הוא ${relDays(n)}, ${fmtDate(c.optionDeadline)}. ${optText(num(c.optionsLeft))}` }));
+    if (op && !declined && c.hasOption && num(c.optionsLeft) > 0 && isISO(c.optionDeadline)) milestones(`option:${c.id}`, c.optionDeadline, op.days, (n, m, key) => add({ key, type: 'option', sev: sevFor(m), date: addDays(c.optionDeadline, -n), time: op.time, target: c.optionDeadline, personId: person.id, route, title: 'מועד אחרון למימוש אופציה', body: `המועד האחרון למימוש האופציה של ${who} הוא ${relDays(m)}, ${fmtDate(c.optionDeadline)}. ${optText(num(c.optionsLeft))}` }));
     const no = cfg('notice', person);
-    if (no && num(c.noticeDays) > 0) { const t = addDays(c.end, -num(c.noticeDays)); milestones(t, no.days, n => add({ key: `notice:${c.id}:${t}:${n}`, type: 'notice', sev: sevFor(n), date: addDays(t, -n), time: no.time, target: t, personId: person.id, route, title: 'מועד אחרון להודעה מוקדמת', body: `המועד האחרון למתן הודעה מוקדמת (${c.noticeDays} ימים) לחוזה של ${who} הוא ${relDays(n)}, ${fmtDate(t)}.` })); }
+    if (no && num(c.noticeDays) > 0) { const t = addDays(c.end, -num(c.noticeDays)); milestones(`notice:${c.id}`, t, no.days, (n, m, key) => add({ key, type: 'notice', sev: sevFor(m), date: addDays(t, -n), time: no.time, target: t, personId: person.id, route, title: 'מועד אחרון להודעה מוקדמת', body: `המועד האחרון למתן הודעה מוקדמת (${c.noticeDays} ימים) לחוזה של ${who} הוא ${relDays(m)}, ${fmtDate(t)}.` })); }
   }
 
   const name = (id: string) => (id === 'fee' ? 'תשלום התקשרות' : d.get('category', id)?.name ?? 'תשלום');
@@ -93,7 +97,7 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
     const base = { personId: person.id, target: p.due, route: { name: 'person', id: person.id, tab: 'payments' } }, what = `${name(p.categoryId)} – ${person.name}`;
     if (p.status === 'late') { const o = cfg('overdue', person, own); if (o) repeats(p.due, o.repeat, (at, i) => add({ ...base, key: `overdue:${p.id}:${i}`, type: 'overdue', sev: 'critical', date: at, time: o.time, title: 'תשלום באיחור', body: `${what}: ${ils(p.amount)} היה לתשלום עד ${fmtDate(p.due)}.` })); }
     else {
-      const o = cfg('payment', person, own); if (o) milestones(p.due, o.days, n => add({ ...base, key: `payment:${p.id}:${p.due}:${n}`, type: 'payment', sev: n <= 1 ? 'serious' : 'info', date: addDays(p.due, -n), time: o.time, title: n === 0 ? 'תשלום להיום' : 'תשלום קרוב', body: `${what}: ${ils(p.amount)} לתשלום ${relDays(n)}, ${fmtDate(p.due)}.` }));
+      const o = cfg('payment', person, own); if (o) milestones(`payment:${p.id}`, p.due, o.days, (n, m, key) => add({ ...base, key, type: 'payment', sev: m <= 1 ? 'serious' : 'info', date: addDays(p.due, -n), time: o.time, title: m === 0 ? 'תשלום להיום' : 'תשלום קרוב', body: `${what}: ${ils(p.amount)} לתשלום ${relDays(m)}, ${fmtDate(p.due)}.` }));
       // תשלומים שיהפכו לאיחור אם לא יסומנו, כדי שההתראה תקפוץ גם אם האפליקציה לא נפתחה מאז
       const l = cfg('overdue', person, own); if (l && diffDays(now, p.due) <= 60) add({ ...base, key: `overdue:${p.id}:0`, type: 'overdue', sev: 'critical', date: addDays(p.due, 1), time: l.time, title: 'תשלום באיחור', body: `${what}: ${ils(p.amount)} היה לתשלום עד ${fmtDate(p.due)}.` });
     }
@@ -102,14 +106,14 @@ export function buildAlerts(d: Data, now = today(), horizon = 400): Alert[] {
     const cat = d.get('category', ch.categoryId), person = d.get('person', ch.personId);
     if (!cat?.expiry || cat.hidden || ch.hidden || !person || person.archivedAt || !isISO(ch.end)) continue;
     const o = cfg('insurance', person, { off: ch.remindOff, time: ch.remindTime }); if (!o) continue;
-    milestones(ch.end, o.days, n => add({ key: `insurance:${ch.id}:${ch.end}:${n}`, type: 'insurance', sev: sevFor(n), date: addDays(ch.end, -n), time: o.time, target: ch.end, personId: person.id, route: { name: 'person', id: person.id, tab: 'categories' }, title: `פקיעת ${cat.name}`, body: `${cat.name} של ${person.name} פוקע ${relDays(n)}, ${fmtDate(ch.end)}.` }));
+    milestones(`insurance:${ch.id}`, ch.end, o.days, (n, m, key) => add({ key, type: 'insurance', sev: sevFor(m), date: addDays(ch.end, -n), time: o.time, target: ch.end, personId: person.id, route: { name: 'person', id: person.id, tab: 'categories' }, title: `פקיעת ${cat.name}`, body: `${cat.name} של ${person.name} פוקע ${relDays(m)}, ${fmtDate(ch.end)}.` }));
     if (ch.end < now && diffDays(ch.end, now) <= 365) repeats(ch.end, 14, (at, i) => add({ key: `insurance:${ch.id}:${ch.end}:x${i}`, type: 'insurance', sev: 'critical', date: at, time: o.time, target: ch.end, personId: person.id, route: { name: 'person', id: person.id, tab: 'categories' }, title: `${cat.name}: פג תוקף`, body: `${cat.name} של ${person.name} פקע בתאריך ${fmtDate(ch.end)}.` }));
   }
   for (const doc of d.list('doc')) {
     const person = d.get('person', doc.personId); if (!isISO(doc.expiry) || person?.archivedAt) continue;
     const o = cfg('doc', person, { days: doc.remindDays }); if (!o) continue;
     const base = { type: 'doc' as const, time: o.time, target: doc.expiry, personId: person?.id, route: person ? { name: 'person', id: person.id, tab: 'docs' } : { name: 'docs' } }, of = person ? ` של ${person.name}` : '';
-    milestones(doc.expiry, o.days, n => add({ ...base, key: `doc:${doc.id}:${doc.expiry}:${n}`, sev: sevFor(n), date: addDays(doc.expiry, -n), title: 'מסמך שתוקפו עומד לפוג', body: `"${doc.name}"${of} בתוקף עד ${fmtDate(doc.expiry)}.` }));
+    milestones(`doc:${doc.id}`, doc.expiry, o.days, (n, m, key) => add({ ...base, key, sev: sevFor(m), date: addDays(doc.expiry, -n), title: 'מסמך שתוקפו עומד לפוג', body: `"${doc.name}"${of} בתוקף עד ${fmtDate(doc.expiry)}.` }));
     if (doc.expiry < now) add({ ...base, key: `doc:${doc.id}:${doc.expiry}:x`, sev: 'serious', date: addDays(doc.expiry, 1), title: 'מסמך שפג תוקפו', body: `"${doc.name}"${of} פג בתאריך ${fmtDate(doc.expiry)}.` });
   }
   for (const t of d.list('task')) {
