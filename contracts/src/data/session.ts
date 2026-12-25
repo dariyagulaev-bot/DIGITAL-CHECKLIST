@@ -46,10 +46,12 @@ export async function boot() {
   if (!account) return set({ phase: 'setup' });
   set({ phase: 'locked', account, user: account.user, bio: (await platform.biometric?.enabled().catch(() => false)) ?? false });
 }
-async function start(account: Account, keys: Keys, init?: (s: Store) => void) {
+async function start(account: Account, keys: Keys, init?: (s: Store) => void, pullFirst = false) {
   store = new Store(kv, keys, device); await store.load(); init?.(store);
   const list = ((await meta.get('remotes')) ?? []) as RemoteInfo[]; clients = [];
   for (const r of list) clients.push(await client(r.url, keys));
+  // מכשיר חדש: מורידים הכול לפני שמציגים, אחרת תשלומים ששולמו ייראו לרגע באיחור
+  if (pullFirst) for (const c of clients) { await c.sync(store); await store.flush(); await saveClient(c); }
   store.onLocalChange(() => { syncSoon(); planSoon(); }); let v = -1; store.subscribe(() => { if (store.version !== v) { v = store.version; planSoon(); } });
   set({ phase: 'ready', account, user: account.user, remotes: list.map(r => ({ ...r, ok: undefined, error: undefined })), lastBackup: await meta.get('lastBackup') });
   if (!DEMO) { const old = store.get('device', device); if (!old || old.name !== platform.deviceName) store.put('device', device, { name: platform.deviceName, kind: platform.kind }, { silent: true }); }
@@ -70,7 +72,7 @@ export async function setupNew(user: string, password: string, demo: boolean) {
 export async function setupJoin(address: string, user: string, password: string) {
   const url = cleanUrl(address), r = new Remote(url, platform.http), account = await r.login(user, password), { keys } = await unlock(account, password);
   await kv.clear(); await meta.put('device', device); await meta.put('account', account); await meta.put('remotes', [{ url, label: labelOf(url) }]);
-  await start(account, keys); await syncNow();
+  await start(account, keys, undefined, true); await syncNow();
 }
 export async function setupRestore(b: Backup, secret: string, byCode: boolean) {
   const keys = byCode ? await unlockWithRecovery(b.account, secret) : (await unlock(b.account, secret)).keys, rows = await backupRows(b, keys);

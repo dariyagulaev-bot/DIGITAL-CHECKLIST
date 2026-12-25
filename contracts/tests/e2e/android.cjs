@@ -10,7 +10,7 @@ let srv, b, dev, page; const log = []; const open = async () => { sh('am', 'star
   b = await chromium.launch(); const pc = await (await b.newContext({ locale: 'he-IL', viewport: { width: 1400, height: 900 } })).newPage(); pc.setDefaultTimeout(20000); await pc.goto('http://localhost:4303/');
   await T.setup(pc, 'dana', PASS, true); await T.nav(pc, 'הגדרות'); await pc.locator('.seg button', { hasText: 'סנכרון' }).click(); await pc.locator('button', { hasText: 'חיבור שרת נוסף' }).click(); await T.field(T.modal(pc), 'כתובת').fill(`127.0.0.1:${P}`); await T.modal(pc).locator('input[type=password]').fill(PASS); await T.modal(pc).locator('.btn.primary').click(); await T.toast(pc, 'החיבור נוסף');
   [dev] = await _android.devices(); console.log('מכשיר:', dev.model(), 'Android', sh('getprop', 'ro.build.version.release').trim());
-  adb('install', '-r', process.argv[2]); sh('pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); sh('locksettings', 'set-disabled', 'false');
+  adb('install', '-r', process.argv[2]); sh('pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('locksettings', 'set-disabled', 'false');
   let p = await step('האפליקציה עולה', open); await p.locator('.choices').waitFor(); shot('01-start');
   await step('חיבור למחשב ברשת והורדת הנתונים', () => T.join(p, `10.0.2.2:${P}`, 'dana', PASS)); await wait(1500); shot('02-home');
   await step('כרטיס שנוצר בטלפון מגיע למחשב', async () => { await T.newPerson(p, 'נוצר באנדרואיד'); shot('03-card'); await T.nav(pc, 'עובדים וקבלנים'); await pc.locator('.pcard', { hasText: 'נוצר באנדרואיד' }).waitFor({ timeout: 40000 }); });
