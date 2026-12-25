@@ -29,7 +29,7 @@ export class Remote {
   private offset = 0;
   constructor(public url: string, private http: Http, private keys?: Keys) {}
   private async raw(path: string, body: any, headers: Record<string, string> = {}, timeout = 20_000): Promise<any> {
-    let r; try { r = await this.http(this.url + path, typeof body === 'string' ? body : JSON.stringify(body), headers, timeout); } catch { throw fail('offline'); }
+    let r; try { r = await this.http(this.url + path, typeof body === 'string' ? body : JSON.stringify(body), headers, timeout); } catch (e) { console.warn(`sync ${path}: ${(e as Error)?.message ?? e}`); throw fail('offline'); }
     if (typeof r.data?.now === 'number') this.offset = r.data.now - Date.now();
     if (r.status !== 200) throw fail(r.data?.error ?? (r.status >= 500 || r.status === 0 ? 'offline' : String(r.status)));
     return r.data;

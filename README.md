@@ -9,6 +9,8 @@
 
 בתיקייה [`balance/`](balance/) נמצאת BALANCE · בדרך שלי, אפליקציה נפרדת לירידה הדרגתית במשקל ולאכילה מאוזנת. היא מתפרסמת בכתובת `/balance/` של האתר. הוראות מלאות ב־[balance/README.md](balance/README.md).
 
+בתיקייה [`contracts/`](contracts/) נמצאת חוזית, מערכת לניהול חוזים, קבלנים ותשלומים: תוכנת Windows ואפליקציית Android עם סנכרון מוצפן. הוראות ב־[contracts/README.md](contracts/README.md).
+
 ## אפליקציה נוספת במאגר: נדנדב
 
 בתיקייה [`nadnadav/`](nadnadav/) נמצאת נדנדב, אפליקציה זוגית לניהול משק הבית (קניות, מלאי, מטלות, נדנודים, הוצאות ולוח שנה), מסונכרנת בין שני טלפונים עם שרת קטן ב-Cloudflare. היא מתפרסמת בכתובת `/nadnadav/` של האתר. הוראות מלאות ב-[nadnadav/README.md](nadnadav/README.md).

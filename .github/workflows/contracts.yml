@@ -28,6 +28,22 @@ jobs:
       - run: node tests/e2e/browser.cjs real
       - run: npx wrangler deploy --dry-run --outdir /tmp/worker
         env: { WRANGLER_SEND_METRICS: 'false' }
+  # טיוטת Release, גלויה רק לבעלי הרשאת כתיבה במאגר: מקום קבוע להורדת הקבצים (Artifacts נמחקים אחרי 90 יום)
+  draft:
+    needs: [windows, android]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    defaults: { run: { working-directory: . } }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', TAG: hozit-v1.0.0 }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files }
+      - working-directory: files
+        run: |
+          for d in *-results; do [ -d "$d" ] && (cd "$d" && zip -qr "../$d.zip" .); done
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title 'חוזית 1.0.0' --notes 'מתקין Windows ו־APK. הוראות: contracts/docs/INSTALL.md' --target "$GITHUB_SHA"
+          gh release upload "$TAG" --clobber $(ls hozit-windows/*.exe hozit-android/*.apk *.zip 2>/dev/null)
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
