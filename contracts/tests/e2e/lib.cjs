@@ -6,6 +6,19 @@ let n = 0; const step = async (name, fn) => { const t = Date.now(); try { const 
 const narrow = p => p.evaluate(() => !document.querySelector('.side') || getComputedStyle(document.querySelector('.side')).display === 'none');
 async function nav(p, label) { if (await narrow(p)) { await p.click('.bottom button:last-child'); await p.locator('.msheet nav button', { hasText: label }).first().click(); } else await p.locator('.side nav button', { hasText: label }).first().click(); }
 const modal = p => p.locator('.modal').last(), field = (r, l) => r.getByLabel(l, { exact: false }).first();
+/** Playwright לוחץ גם על שדה בחלון מכווץ, ולכן כל חלון שנפתח נמדד: כולו בתוך המסך, תוכנו גלוי, והמסך שמאחוריו לא זז. */
+const watch = p => p.evaluate(() => {
+  if (window.__bad) return; window.__bad = []; window.__seen = 0; const done = new WeakSet();
+  setInterval(() => {
+    const m = [...document.querySelectorAll('.modal,.msheet,.sbox')].pop(); if (!m || m.getAnimations().length) return; if (!done.has(m)) { done.add(m); window.__seen++; }
+    const r = m.getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(), b = m.querySelector('.modal-body'), t = (m.querySelector('h2')?.textContent ?? m.className), bad = x => { const y = `${t}: ${x}`; if (!window.__bad.includes(y)) window.__bad.push(y); };
+    if (r.top < a.top - 1 || r.bottom > a.bottom + 1 || r.left < a.left - 1 || r.right > a.right + 1) bad(`מחוץ למסך ${[r.top, r.bottom, a.top, a.bottom].map(Math.round)}`);
+    if (b) { const c = b.getBoundingClientRect(); if (c.bottom > r.bottom + 1 || b.clientHeight < Math.min(b.scrollHeight, a.height * .4) - 1) bad(`תוכן מכווץ ${b.clientHeight}/${b.scrollHeight}`); if (b.scrollWidth > b.clientWidth + 1) bad('גלישה לרוחב'); }
+    const x = m.querySelector('.actions .btn'); if (x) { const c = x.getBoundingClientRect(), h = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2); if (!h || !x.contains(h)) bad('כפתור הפעולה מוסתר'); }
+    if ([document.documentElement, document.body, document.getElementById('root'), document.querySelector('.app')].some(e => e.scrollTop)) bad('המסך שמאחור זז');
+  }, 60);
+});
+const windowsOk = (p, min = 5) => step('כל החלונות שנפתחו מוצגים במלואם', async () => { const r = await p.evaluate(() => ({ bad: window.__bad, seen: window.__seen })); assert.deepEqual(r.bad, []); assert.ok(r.seen >= min, `נמדדו רק ${r.seen}`); });
 const toast = (p, t) => p.locator('.toast', { hasText: t }).first().waitFor({ timeout: 15000 });
 const tab = (p, t) => p.locator('.tabs button', { hasText: t }).first().click();
 const openCard = async (p, name) => { await nav(p, 'עובדים וקבלנים'); await p.locator('.pcard', { hasText: name }).first().click(); await p.locator('.phead h1', { hasText: name }).waitFor(); };
@@ -21,7 +34,7 @@ async function newPerson(p, name, { fee = '10000', days = 20, options } = {}) {
   await p.locator('.phead h1', { hasText: name }).waitFor();
 }
 async function functional(p, { dl, tmp }) {
-  const name = 'בדיקה אוטומטית';
+  await watch(p); const name = 'בדיקה אוטומטית';
   await step('יצירת כרטיס עם חוזה וארבע קטגוריות, עלות חודשית מחושבת', async () => { await newPerson(p, name, { options: 2 }); const h = await text(p.locator('.phead')); assert.match(h, /₪10,500/); assert.match(h, /20/); });
   await step('העבר לא מסומן באיחור; סימון תשלום כשולם מעביר אותו לשולמו', async () => { await tab(p, 'תשלומים'); assert.match(await text(p.locator('.kpis .kpi').nth(2)), /₪0$/); const paid = async () => { await p.locator('.seg button', { hasText: 'שולמו' }).click(); const k = await text(p.locator('.tabbody .li').first()); await p.locator('.seg button', { hasText: 'פתוחים' }).click(); return k; }, a = await paid(); await p.locator('.li button', { hasText: 'שולם' }).first().click(); await toast(p, 'סומן כשולם'); assert.notEqual(await paid(), a); });
   await step('החלטה וחידוש: החוזה הקודם נשמר והאופציות ירדו', async () => {
@@ -37,9 +50,10 @@ async function functional(p, { dl, tmp }) {
   await step('ייבוא מ־Excel עם בדיקת שגיאות', async () => { await nav(p, 'הגדרות'); await p.locator('.seg button', { hasText: 'גיבוי' }).click(); const fc = p.waitForEvent('filechooser'); await p.locator('.li, .row, div.set', { hasText: 'ייבוא מ־Excel' }).last().locator('button', { hasText: /^ייבוא$/ }).click(); await (await fc).setFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(`\ufeffשם,חברה,מספר חוזה,תחילת חוזה,סיום,שכר,ארנונה\nנטע מיובא,"חברה, בע""מ",IMP-1,01/01/2026,31/12/2027,"9,500",300\nשורה שגויה,א,IMP-2,99/99/2026,31/12/2027,5,1\n`) }); const m = modal(p); assert.match(await text(m), /1 שורות מוכנות/); assert.match(await text(m), /אינו תאריך תקין/); await m.locator('.actions .btn.primary').click(); await openCard(p, 'נטע מיובא'); assert.match(await text(p.locator('.phead')), /₪9,800/); });
   await step('מחיקה דורשת אישור; ארכיון ושחזור', async () => { await p.locator('.phead .menu button').first().click(); await p.locator('.menu-p button', { hasText: 'העברה לארכיון' }).click(); await p.locator('.modal .btn', { hasText: 'העברה לארכיון' }).click(); await toast(p, 'הועבר לארכיון'); await nav(p, 'ארכיון'); await p.locator('main', { hasText: 'נטע מיובא' }).waitFor(); });
   await step('הנתונים נשמרים אחרי רענון', async () => { await p.waitForTimeout(800); });
+  await windowsOk(p);
 }
 /** PDF תקין ומינימלי */
 function pdf() { const o = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>', '<</Length 40>>stream\nBT /F 24 Tf 40 100 Td (Contract) Tj ET  \nendstream', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']; let s = '%PDF-1.4\n'; const at = o.map((x, i) => { const p = s.length; s += `${i + 1} 0 obj${x}endobj\n`; return p; }), x = s.length; return Buffer.from(`${s}xref\n0 6\n0000000000 65535 f \n${at.map(a => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); }
 async function setup(p, user, pass, demo) { await p.locator('.choices button', { hasText: 'חשבון חדש' }).click(); await field(p, 'שם משתמש').fill(user); const pw = p.locator('input[type=password]'); await pw.nth(0).fill('123'); await pw.nth(1).fill('123'); await p.locator('.btn.primary').click(); await p.locator('.err', { hasText: '8' }).waitFor(); await pw.nth(0).fill(pass); await pw.nth(1).fill(pass); if (demo) await p.locator('input[type=checkbox]').check(); await p.locator('.btn.primary').click(); const code = await p.locator('.reccode').innerText({ timeout: 30000 }); await p.locator('input[type=checkbox]').check(); await p.locator('.btn.primary').click(); await p.locator('.phead, .kpis, .view').first().waitFor(); return code; }
 async function join(p, addr, user, pass) { await p.locator('.choices button', { hasText: 'חיבור לחשבון קיים' }).click(); await field(p, 'כתובת').fill(addr); await field(p, 'שם משתמש').fill(user); await p.locator('input[type=password]').fill('wrong-pass-1'); await p.locator('.btn.primary').click(); await p.locator('.err', { hasText: 'שגויים' }).waitFor({ timeout: 60000 }); await p.locator('input[type=password]').fill(pass); await p.locator('.btn.primary').click(); await p.locator('.kpis').waitFor({ timeout: 60000 }); assert.equal(await text(p.locator('.kpi.red b').last()), '5', 'הנתונים מוצגים רק אחרי הורדה מלאה'); }
-module.exports = { step, nav, modal, field, toast, tab, openCard, newPerson, functional, setup, join, text, strip, assert, count: () => n };
+module.exports = { watch, windowsOk, step, nav, modal, field, toast, tab, openCard, newPerson, functional, setup, join, text, strip, assert, count: () => n };

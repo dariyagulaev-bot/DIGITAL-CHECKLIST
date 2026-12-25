@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { categoriesFor, createPerson, archivePerson, duplicatePerson, unarchivePerson } from '../data/actions';
 import { store } from '../data/session';
 import { elapsedPct as prog, currentContract, statusOf, daysLeft, personMonthly, type Rec } from '../domain/calc';
@@ -14,14 +14,15 @@ export const newPersonModal = () => { openModal('הוספת עובד / קבלן'
 function Wizard({ close }: { close: () => void }) {
   const s = useStore(), [step, setStep] = useState(0), [p, setP] = useState<any>({ kind: 'contractor' }), [c, setC] = useState<any>({ type: 'services', start: today(), end: addDays(addMonths(today(), 12), -1), payDay: 10, settledUntil: addDays(today(), -1), noticeDays: 30, hasOption: false }), [has, setHas] = useState(true), [err, setErr] = useState('');
   const [ch, setCh] = useState<Record<string, { on: boolean; amount: number; freq: string }>>(() => Object.fromEntries(categoriesFor(s).filter(x => !x.hidden && !x.personId).map(x => [x.id, { on: !!x.isDefault, amount: 0, freq: 'monthly' }])));
+  const top = useRef<HTMLFormElement>(null); useEffect(() => { top.current?.closest('.modal-body')?.scrollTo(0, 0); }, [step]);
   const next = () => { const e = step === 0 ? validate('person', p) : step === 1 && has ? validate('contract', c) : ''; if (e) return setErr(e); setErr(''); if (step < 2) return setStep(step + 1);
     const con = has ? { ...c } : null; if (con?.hasOption && con.optionsLeft == null) con.optionsLeft = con.optionsTotal ?? 1; if (con?.hasOption && con.optionsTotal == null) con.optionsTotal = con.optionsLeft;
     const id = createPerson(s, p, con, categoriesFor(s).filter(x => ch[x.id]?.on).map(x => ({ categoryId: x.id, amount: ch[x.id].amount, freq: ch[x.id].freq }))); close(); toast('הכרטיס נוצר'); openPerson(id); };
-  return <form onSubmit={e => { e.preventDefault(); next(); }}><ol className="steps">{['פרטים אישיים', 'פרטי החוזה', 'קטגוריות'].map((t, i) => <li key={t} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" disabled={i > step} onClick={() => setStep(i)}>{t}</button></li>)}</ol>
+  return <form ref={top} onSubmit={e => { e.preventDefault(); next(); }}><ol className="steps">{['פרטים אישיים', 'פרטי החוזה', 'קטגוריות'].map((t, i) => <li key={t} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" disabled={i > step} onClick={() => setStep(i)}>{t}</button></li>)}</ol>
     {step === 0 && <Fields table="person" value={p} onChange={x => { setP((o: any) => ({ ...o, ...x })); setErr(''); }} />}
     {step === 1 && <>{has ? <><Fields table="contract" value={c} skip={DEC} onChange={x => { setC((o: any) => ({ ...o, ...x })); setErr(''); }} /><p className="calc">משך: <b>{durationText(c.start, c.end)}</b> · שנתי: <b>{ils(num(c.monthly) * 12)}</b></p><button type="button" className="btn ghost sm" onClick={() => setHas(false)}>המשך ללא חוזה בשלב זה</button></> : <Empty icon={L.FileText} title="הכרטיס ייפתח ללא חוזה"><button type="button" className="btn" onClick={() => setHas(true)}>הוספת חוזה עכשיו</button></Empty>}</>}
     {step === 2 && <><p className="muted">ארבע קטגוריות ברירת המחדל כבר מסומנות. אפשר להשאיר סכום 0 ולעדכן אחר כך.</p><div className="list">{categoriesFor(s).filter(x => ch[x.id]).map(x => <div key={x.id} className="li"><button type="button" className={`chk ${ch[x.id].on ? 'on' : ''}`} aria-label={x.name} aria-pressed={ch[x.id].on} onClick={() => setCh({ ...ch, [x.id]: { ...ch[x.id], on: !ch[x.id].on } })}>{ch[x.id].on && <L.Check size={15} strokeWidth={3} />}</button><CatIcon c={x} /><span className="grow"><b>{x.name}</b></span>{ch[x.id].on && <div className="row nowrap amt"><Money value={ch[x.id].amount || null} onChange={v => setCh(o => ({ ...o, [x.id]: { ...o[x.id], amount: num(v) } }))} /><Select label="תדירות" value={ch[x.id].freq} options={FREQS} onChange={v => setCh(o => ({ ...o, [x.id]: { ...o[x.id], freq: v } }))} /></div>}</div>)}</div></>}
-    {err && <p className="err" role="alert">{err}</p>}<div className="actions"><button className="btn primary">{step < 2 ? 'המשך' : 'יצירת הכרטיס'}</button>{step > 0 && <button type="button" className="btn" onClick={() => setStep(step - 1)}>חזרה</button>}</div></form>;
+    <div className="actions">{err && <p className="err" role="alert">{err}</p>}<button className="btn primary">{step < 2 ? 'המשך' : 'יצירת הכרטיס'}</button>{step > 0 && <button type="button" className="btn" onClick={() => setStep(step - 1)}>חזרה</button>}</div></form>;
 }
 export const DEC = ['decision', 'wantExtend', 'wantImprove', 'needRaise', 'proposed', 'proposedTerms', 'changes', 'decisionDate', 'reasons'];
 export const personMenu = (p: Rec, onDone?: () => void) => [
