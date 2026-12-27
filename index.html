@@ -19,6 +19,59 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <!-- 100% offline: fonts are self-hosted (see src/assets/fonts). No network fonts/CDN. -->
     <title>VERO — מערכת בקרה דיגיטלית</title>
+    <!--
+      Visible error surface for offline (file://) delivery. A user running
+      VERO.html from a file has no browser console, so a silent script error
+      (e.g. a blocked local database) would otherwise look like "nothing
+      happens" when pressing a button. This ES5-safe trap, loaded before the
+      app, shows any uncaught error or promise rejection as an on-screen bar
+      so the real cause is never invisible.
+    -->
+    <script>
+      (function () {
+        function bar() {
+          var b = document.getElementById('vero-err');
+          if (b) return b;
+          b = document.createElement('div');
+          b.id = 'vero-err';
+          b.setAttribute('dir', 'rtl');
+          b.style.cssText =
+            'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#b4232e;color:#fff;' +
+            'font:14px/1.5 system-ui,Arial,sans-serif;padding:12px 16px;box-shadow:0 -4px 16px rgba(0,0,0,.25);' +
+            'max-height:45vh;overflow:auto;text-align:right';
+          var close = document.createElement('button');
+          close.textContent = '✕';
+          close.style.cssText =
+            'float:left;background:rgba(255,255,255,.18);border:0;color:#fff;font-size:15px;' +
+            'width:28px;height:28px;border-radius:6px;cursor:pointer;margin-inline-start:8px';
+          close.onclick = function () { b.parentNode && b.parentNode.removeChild(b); };
+          b.appendChild(close);
+          var msg = document.createElement('div');
+          msg.id = 'vero-err-msg';
+          b.appendChild(msg);
+          (document.body || document.documentElement).appendChild(b);
+          return b;
+        }
+        function show(title, detail) {
+          try {
+            bar();
+            document.getElementById('vero-err-msg').innerHTML =
+              '<b>שגיאה בתוכנה:</b> ' + title +
+              '<div style="margin-top:6px;font-size:12px;opacity:.9;word-break:break-word">' +
+              (detail || '') + '</div>' +
+              '<div style="margin-top:6px;font-size:12px;opacity:.9">אם הדפדפן חוסם שמירת נתונים מקומית — פתחו ב‑Chrome או Edge (לא בחלון פרטי), לאחר חילוץ הקובץ מה‑ZIP.</div>';
+          } catch (e) {}
+        }
+        window.addEventListener('error', function (ev) {
+          show((ev && ev.message) || 'Script error', ev && ev.filename ? ev.filename : '');
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          var r = ev && ev.reason;
+          show((r && (r.message || r.name)) || 'Unhandled rejection', r && r.stack ? String(r.stack).split('\n')[0] : '');
+        });
+        window.__veroShowError = show;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

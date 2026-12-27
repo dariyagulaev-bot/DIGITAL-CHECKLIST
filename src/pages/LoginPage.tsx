@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { dbUpgradeBlocked } from '@/data/db';
@@ -50,6 +50,10 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [dbWarn, setDbWarn] = useState('');
   const [busy, setBusy] = useState(false);
+  // Guards against a double-run when both the form's onSubmit and the button's
+  // onClick fire (the onClick is a fallback for environments where a programmatic
+  // form submit doesn't reach the handler).
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });
@@ -57,8 +61,10 @@ export default function LoginPage() {
 
   // No proactive banner — normal use shows nothing. A reason is surfaced only if
   // a login attempt actually fails, so the button is never silently dead.
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError('');
     setBusy(true);
     try {
@@ -76,9 +82,17 @@ export default function LoginPage() {
       if ((err as { name?: string })?.name === 'TimeoutError' || dbUpgradeBlocked)
         setDbWarn(DB_BUSY_HELP);
       else if (dbUnavailable(err)) setDbWarn(DB_HELP);
-      else setError('אירעה שגיאה בהתחברות. נסו שוב.');
+      else {
+        setError('אירעה שגיאה בהתחברות. נסו שוב.');
+        // Also surface the raw reason on the global on-screen error bar, so an
+        // offline user (no console) can report exactly what failed.
+        const g = (window as unknown as { __veroShowError?: (t: string, d?: string) => void }).__veroShowError;
+        const msg = (err as { message?: string })?.message ?? String(err);
+        if (g) g('התחברות נכשלה', msg);
+      }
     } finally {
       setBusy(false);
+      submittingRef.current = false;
     }
   };
 
@@ -151,6 +165,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={busy}
+              onClick={submit}
               className="login-cta group flex min-h-[58px] w-full items-center justify-center gap-3 rounded-xl text-[17px] font-bold text-white disabled:opacity-70"
             >
               {busy ? 'מתחבר…' : 'כניסה'}
