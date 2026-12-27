@@ -36,7 +36,25 @@ export async function withRoles(user: User): Promise<UserWithRoles> {
  */
 export async function login(username: string, password: string): Promise<UserWithRoles | null> {
   const uname = username.trim().toLowerCase();
-  const user = await db.users.where('username').equals(uname).first();
+  let user = await db.users.where('username').equals(uname).first();
+  // Self-heal: the one-time boot seed can fail on the very first load of an
+  // offline (file://) delivery (a transient IndexedDB open/upgrade hiccup is
+  // caught and logged as non-fatal), leaving the users table empty — after
+  // which NO credentials can ever log in. If the store is empty, seed now and
+  // retry once. runSeed is idempotent, so this never duplicates data. Loaded
+  // lazily to avoid a static import cycle (seed → auth).
+  if (!user) {
+    const count = await db.users.count();
+    if (count === 0) {
+      try {
+        const { runSeed } = await import('@/data/seed');
+        await runSeed();
+        user = await db.users.where('username').equals(uname).first();
+      } catch {
+        /* fall through to the normal "invalid credentials" result */
+      }
+    }
+  }
   if (!user || !user.active) return null;
   const ok = await verifyPassword(password, user.password_hash);
   if (!ok) return null;
