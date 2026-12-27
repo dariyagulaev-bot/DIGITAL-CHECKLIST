@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -19,7 +19,6 @@ export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [log, setLog] = useState<SyncLogEntry[]>([]);
   const [lastCentral, setLastCentral] = useState<string | null>(null);
-  const importRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     setRoleState(await getRole());
@@ -120,11 +119,11 @@ export default function DevicesPage() {
               <Icon name="download" size={17} /> ייצוא חבילת סנכרון (למרכז)
             </button>
           )}
-          <button className="btn-secondary gap-1.5" onClick={() => importRef.current?.click()}>
+          <label className="btn-secondary gap-1.5 cursor-pointer">
             <Icon name="refresh" size={17} /> {role === 'central' ? 'ייבוא חבילת סנכרון מטאבלט' : 'ייבוא עדכונים מהמרכז'}
-          </button>
-          <input ref={importRef} type="file" accept="application/json,.json" className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) importPackage(f); e.currentTarget.value = ''; }} />
+            <input type="file" accept="application/json,.json" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.currentTarget.value = ''; if (f) importPackage(f); }} />
+          </label>
         </div>
       </section>
 

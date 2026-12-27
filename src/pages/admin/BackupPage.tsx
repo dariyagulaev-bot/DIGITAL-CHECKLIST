@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { Icon } from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -20,9 +19,6 @@ import {
 export default function BackupPage() {
   const { user } = useAuth();
   const { notify } = useToast();
-  const restoreRef = useRef<HTMLInputElement>(null);
-  const mergeRef = useRef<HTMLInputElement>(null);
-  const configRef = useRef<HTMLInputElement>(null);
 
   const doFullBackup = async () => {
     const data = await exportFullBackup();
@@ -89,16 +85,9 @@ export default function BackupPage() {
         <button className="btn-primary gap-1.5" onClick={doFullBackup}>
           <Icon name="download" size={17} /> גיבוי מערכת מלא
         </button>
-        <button className="btn-outline gap-1.5" onClick={() => restoreRef.current?.click()}>
+        <FilePickButton onFile={doRestore}>
           <Icon name="refresh" size={17} /> שחזור מגיבוי
-        </button>
-        <input
-          ref={restoreRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && doRestore(e.target.files[0])}
-        />
+        </FilePickButton>
       </Section>
 
       <Section
@@ -108,16 +97,9 @@ export default function BackupPage() {
         <button className="btn-primary gap-1.5" onClick={doExportForms}>
           <Icon name="download" size={17} /> ייצוא בד״חים להעברה
         </button>
-        <button className="btn-outline gap-1.5" onClick={() => mergeRef.current?.click()}>
+        <FilePickButton onFile={doMergeForms}>
           <Icon name="download" size={17} /> מיזוג בד״חים מקובץ
-        </button>
-        <input
-          ref={mergeRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && doMergeForms(e.target.files[0])}
-        />
+        </FilePickButton>
       </Section>
 
       <Section
@@ -127,18 +109,44 @@ export default function BackupPage() {
         <button className="btn-primary gap-1.5" onClick={doExportConfig}>
           <Icon name="download" size={17} /> ייצוא הגדרות
         </button>
-        <button className="btn-outline gap-1.5" onClick={() => configRef.current?.click()}>
+        <FilePickButton onFile={doImportConfig}>
           <Icon name="download" size={17} /> ייבוא הגדרות
-        </button>
-        <input
-          ref={configRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && doImportConfig(e.target.files[0])}
-        />
+        </FilePickButton>
       </Section>
     </div>
+  );
+}
+
+/**
+ * A file-open button that works everywhere, including desktop browsers opening
+ * the offline VERO.html from file://. It uses a NATIVE <label> wrapping the
+ * input (the dialog opens from the browser's own click on the label) instead of
+ * a programmatic inputRef.click(), which Firefox/Edge block on a display:none
+ * input. The value is reset after each pick so the SAME file can be re-selected.
+ */
+function FilePickButton({
+  onFile,
+  children,
+  className = 'btn-outline gap-1.5',
+}: {
+  onFile: (file: File) => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`${className} cursor-pointer`}>
+      {children}
+      <input
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </label>
   );
 }
 

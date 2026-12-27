@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { useToast } from '@/context/ToastContext';
@@ -27,7 +27,6 @@ export function SyncIndicator() {
   const [authorized, setAuthorized] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [msg, setMsg] = useState('');
-  const importRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     setRole(await getRole());
@@ -88,10 +87,12 @@ export function SyncIndicator() {
         <button type="button" className="btn-secondary btn-sm gap-1.5" onClick={syncNow} disabled={phase === 'working'}>
           <Icon name="refresh" size={14} /> סנכרן עכשיו
         </button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => importRef.current?.click()} disabled={phase === 'working'}>ייבוא עדכונים</button>
+        <label className={`btn-ghost btn-sm cursor-pointer ${phase === 'working' ? 'pointer-events-none opacity-50' : ''}`}>
+          ייבוא עדכונים
+          <input type="file" accept="application/json,.json" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; e.currentTarget.value = ''; if (f && phase !== 'working') importUpdates(f); }} />
+        </label>
         {user && isAdmin(user) && <Link to="/admin/devices" className="btn-ghost btn-sm">ניהול</Link>}
-        <input ref={importRef} type="file" accept="application/json,.json" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) importUpdates(f); e.currentTarget.value = ''; }} />
       </div>
     </div>
   );
