@@ -247,6 +247,7 @@ export async function addTask(
     equipment_calibration?: (EquipmentCalibration | null)[];
     image_data?: string | null;
     no_result?: boolean;
+    hazard?: import('@/types').HazardMarker | null;
   }
 ): Promise<TemplateTask> {
   const existing = await getTemplateTasks(templateId);
@@ -263,6 +264,7 @@ export async function addTask(
     no_result: params.no_result ?? false,
     sort_order: existing.length,
   };
+  if (params.hazard) task.hazard = params.hazard;
   await db.template_tasks.add(task);
   await touchTemplate(templateId);
   return task;
@@ -275,11 +277,16 @@ export async function updateTask(
       TemplateTask,
       'part_name' | 'action' | 'equipment' | 'equipment_items' | 'equipment_calibration' | 'image_data' | 'no_result'
     >
-  >
+  > & { hazard?: import('@/types').HazardMarker | null }
 ): Promise<void> {
   // When equipment is edited, keep the list, the legacy joined string, and the
   // per-item calibration all in sync (calibration stays aligned to the items).
-  const finalPatch: Partial<TemplateTask> = { ...patch };
+  const { hazard: hazardPatch, ...rest } = patch;
+  const finalPatch: Partial<TemplateTask> = { ...rest };
+  // Hazard: only touch it when the caller passed the key. A truthy value sets the
+  // marker; null/undefined clears it (Dexie deletes a key set to undefined). When
+  // the key is absent, leave any existing marker untouched.
+  if ('hazard' in patch) finalPatch.hazard = hazardPatch || undefined;
   if (
     patch.equipment_items !== undefined ||
     patch.equipment !== undefined ||

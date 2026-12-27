@@ -40,6 +40,7 @@ export async function buildDraftContent(templateId: string): Promise<PublishedBl
         equipment_calibration: t.equipment_calibration,
         image_data: t.image_data,
         no_result: t.no_result,
+        hazard: t.hazard,
       };
       out.push({ type: 'check', sort_order: i, config: cfg, key: b.id });
     } else {

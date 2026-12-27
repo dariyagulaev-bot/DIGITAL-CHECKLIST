@@ -150,6 +150,7 @@ export async function createDraftForm(params: {
                 equipment_calibration: t.equipment_calibration,
                 image_data: t.image_data,
                 no_result: t.no_result,
+                hazard: t.hazard,
               }
             : undefined,
         };
@@ -194,6 +195,7 @@ export async function createDraftForm(params: {
         equipment_calibration: calibration,
         image_data: c.image_data,
         no_result: c.no_result,
+        hazard: c.hazard,
         sort_order: i,
       });
       blockSnaps.push({ template_block_id: n.refId, type: 'check', sort_order: i, config: { task_id: n.refId } });
@@ -208,6 +210,7 @@ export async function createDraftForm(params: {
         equipment_calibration_snapshot: calibration,
         image_snapshot: c.image_data,
         no_result: c.no_result ?? false,
+        hazard_snapshot: c.hazard,
         result: TaskResult.UNSET,
         comment: '',
         fault_image: null,

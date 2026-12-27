@@ -28,6 +28,7 @@ import {
 import { FaultTimeline } from '@/components/FaultTimeline';
 import FaultQualityActions from '@/components/FaultQualityActions';
 import { EquipmentCalibrationLine } from '@/components/EquipmentCalibrationLine';
+import { HazardMark } from '@/components/HazardMark';
 import { taskCalibrationViews } from '@/services/calibration';
 import { FormStatus, SignerType, TaskResult, faultSeverityLabel, type Signature, type CompletedTask, type InstalledItem } from '@/types';
 
@@ -287,7 +288,10 @@ export default function FormViewPage() {
                       const isFault = cur === TaskResult.FAULT;
                       return (
                         <tr key={t.id} className={isFault ? 'bg-fault-50' : ''}>
-                          <td className="border border-slate-300 p-2 align-top font-medium">{t.part_name_snapshot}</td>
+                          <td className="border border-slate-300 p-2 align-top font-medium">
+                            {t.part_name_snapshot}
+                            {t.hazard_snapshot && <HazardMark hazard={t.hazard_snapshot} print />}
+                          </td>
                           <td className="border border-slate-300 p-2 align-top">{t.action_snapshot}</td>
                           <td className="border border-slate-300 p-2 align-top">
                             <ReportEquipment task={t} date={form.date} />

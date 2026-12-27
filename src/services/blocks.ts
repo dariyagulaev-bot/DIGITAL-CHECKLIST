@@ -219,6 +219,7 @@ export async function addCheckBlock(
     equipment_calibration?: (import('@/types').EquipmentCalibration | null)[];
     image_data?: string | null;
     no_result?: boolean;
+    hazard?: import('@/types').HazardMarker | null;
   }
 ): Promise<TemplateBlock> {
   await ensureBlocks(templateId);
@@ -290,7 +291,10 @@ export async function duplicateBlock(blockId: string): Promise<TemplateBlock> {
         part_name: srcTask.part_name,
         action: srcTask.action,
         equipment_items: srcTask.equipment_items ?? [],
+        equipment_calibration: srcTask.equipment_calibration,
         image_data: srcTask.image_data,
+        no_result: srcTask.no_result,
+        hazard: srcTask.hazard,
       });
       config = { task_id: copy.id };
     }

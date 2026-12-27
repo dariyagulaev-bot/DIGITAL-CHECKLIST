@@ -42,6 +42,7 @@ import { FaultModal } from '@/components/FaultModal';
 import { RepairModal } from '@/components/RepairModal';
 import { FaultTimeline } from '@/components/FaultTimeline';
 import { BlockContent } from '@/components/BlockContent';
+import { HazardMark } from '@/components/HazardMark';
 import { TrackedItemRunnerCard } from '@/components/TrackedItemRunnerCard';
 import { Icon } from '@/components/Icon';
 import { ApprovalSection } from './ApprovalSection';
@@ -1000,7 +1001,10 @@ function TaskRow({
   return (
     <>
       <tr className={`row-hover ${isFault ? 'bg-fault-50/40' : isOk ? 'bg-ok-50/30' : ''}`}>
-        <td className="align-top font-semibold text-ink-900">{task.part_name_snapshot}</td>
+        <td className="align-top font-semibold text-ink-900">
+          {task.part_name_snapshot}
+          {task.hazard_snapshot && <HazardMark hazard={task.hazard_snapshot} />}
+        </td>
         <td className="align-top text-ink-700">{task.action_snapshot}</td>
         <td className="align-top text-ink-600">
           <EquipmentCell

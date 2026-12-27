@@ -64,7 +64,9 @@ import type {
   OverduePolicy,
   LifeCondition,
   LifeConditionKind,
+  HazardSeverity,
 } from '@/types';
+import { HazardMark } from '@/components/HazardMark';
 
 /** Block-type presentation (label + icon) for the add menu and the list. */
 const BLOCK_META: Record<BlockType, { label: string; icon: IconName }> = {
@@ -862,6 +864,10 @@ function CheckEditor({
   });
   const [image, setImage] = useState<string | null>(task?.image_data ?? null);
   const [noResult, setNoResult] = useState<boolean>(task?.no_result ?? false);
+  // Optional safety warning on this item (visual only — never affects the result).
+  const [hazardOn, setHazardOn] = useState<boolean>(!!task?.hazard);
+  const [hazardSev, setHazardSev] = useState<HazardSeverity>(task?.hazard?.severity ?? 'danger');
+  const [hazardNote, setHazardNote] = useState<string>(task?.hazard?.note ?? '');
   const [busy, setBusy] = useState(false);
 
   const setItem = (i: number, val: string) => setEquipmentItems((prev) => prev.map((v, idx) => (idx === i ? val : v)));
@@ -907,12 +913,13 @@ function CheckEditor({
     }
     // Pass the raw (index-aligned) items + calibration; the service trims blanks
     // and keeps the calibration aligned, dropping it entirely when unused.
+    const hazard = hazardOn ? { severity: hazardSev, note: hazardNote.trim() || undefined } : null;
     setBusy(true);
     try {
       if (task) {
-        await updateTask(task.id, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult });
+        await updateTask(task.id, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult, hazard });
       } else {
-        await addCheckBlock(templateId, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult });
+        await addCheckBlock(templateId, { part_name: partName, action, equipment_items: equipmentItems, equipment_calibration: cal, image_data: image, no_result: noResult, hazard });
       }
       onSaved();
     } catch (err) {
@@ -992,6 +999,59 @@ function CheckEditor({
             </span>
           </span>
         </label>
+
+        {/* Optional safety warning (visual only). */}
+        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+          <label className="flex cursor-pointer items-start gap-2">
+            <input type="checkbox" className="mt-0.5 h-5 w-5" checked={hazardOn} onChange={(e) => setHazardOn(e.target.checked)} />
+            <span>
+              <span className="text-sm font-medium text-ink-700">סמן כסעיף מסוכן — אזהרת בטיחות</span>
+              <span className="mt-0.5 block text-[12px] text-ink-500">
+                מציג סימון אזהרה קטן ובולט על הסעיף (למבצע ובהדפסה). חזותי בלבד — אינו משפיע על תוצאת הבדיקה.
+              </span>
+            </span>
+          </label>
+          {hazardOn && (
+            <div className="mt-3 space-y-3 pr-7">
+              <div>
+                <label className="label">דרגת חומרה</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ['danger', 'סכנה'],
+                    ['warning', 'אזהרה'],
+                    ['caution', 'זהירות'],
+                    ['notice', 'הודעה'],
+                  ] as [HazardSeverity, string][]).map(([sev, lbl]) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      onClick={() => setHazardSev(sev)}
+                      className={`rounded-md border px-3 py-1.5 text-[13px] font-semibold transition ${
+                        hazardSev === sev ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-ink-500'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="label">הערת בטיחות קצרה (אופציונלי)</label>
+                <input
+                  className="input"
+                  value={hazardNote}
+                  maxLength={120}
+                  placeholder="למשל: מתח חשמלי — נתק ונעל את המפסק לפני פתיחה"
+                  onChange={(e) => setHazardNote(e.target.value)}
+                />
+              </div>
+              <div>
+                <span className="mb-1 block text-[12px] text-ink-500">תצוגה מקדימה</span>
+                <HazardMark hazard={{ severity: hazardSev, note: hazardNote.trim() || undefined }} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </EditorModal>
   );

@@ -168,6 +168,27 @@ export type CalibrationState = 'valid' | 'expired' | 'unknown';
 export type CalibrationPolicy = 'warn' | 'block';
 
 /** A frozen, self-contained copy of a check block's content for publishing. */
+/**
+ * Severity of a safety hazard marked on a check item. Mirrors the signal-word
+ * tiers used in product-manual safety standards (ANSI Z535 / ISO 3864):
+ *   danger  (סכנה, red)    — could cause death / serious injury
+ *   warning (אזהרה, orange)— could cause serious injury
+ *   caution (זהירות, yellow)— could cause minor / moderate injury
+ *   notice  (הודעה, blue)  — equipment/property, no personal injury
+ */
+export type HazardSeverity = 'danger' | 'warning' | 'caution' | 'notice';
+
+/**
+ * A small, optional SAFETY marker on a check item. Purely a visual warning shown
+ * to the performer (and on the printed בד״ח) — it does NOT affect the inspection
+ * result, faults, or any scoring. Fully additive and backward-compatible.
+ */
+export interface HazardMarker {
+  severity: HazardSeverity;
+  /** Short one-line safety note (hazard + how to avoid). Optional. */
+  note?: string;
+}
+
 export interface PublishedCheckConfig {
   part_name: string;
   action: string;
@@ -179,6 +200,8 @@ export interface PublishedCheckConfig {
   /** Documentation-only section: records equipment/calibration but has NO
    *  תקין/לא תקין result (not an inspection pass/fail). */
   no_result?: boolean;
+  /** Optional safety warning shown on this item (visual only). */
+  hazard?: HazardMarker;
 }
 
 /**
@@ -300,6 +323,8 @@ export interface TemplateTask {
   /** Documentation-only section: records equipment/calibration but has NO
    *  תקין/לא תקין result. */
   no_result?: boolean;
+  /** Optional safety warning shown on this item (visual only). */
+  hazard?: HazardMarker;
   sort_order: number;
 }
 
@@ -312,6 +337,7 @@ export interface TaskSnapshot {
   equipment_calibration?: (EquipmentCalibration | null)[];
   image_data: string | null;
   no_result?: boolean;
+  hazard?: HazardMarker;
   sort_order: number;
 }
 
@@ -1041,6 +1067,8 @@ export interface CompletedTask {
   /** Documentation-only section: no תקין/לא תקין is required or shown; `result`
    *  stays UNSET and the section never counts as a fault. */
   no_result?: boolean;
+  /** Frozen safety warning for this item (visual only — never affects result). */
+  hazard_snapshot?: HazardMarker;
   result: TaskResult; // ORIGINAL inspection result — never changed by a later repair
   comment: string; // fault detail (original description of the fault)
   fault_image: string | null; // data URL of fault photo (before)
